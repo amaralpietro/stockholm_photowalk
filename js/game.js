@@ -141,6 +141,7 @@ function loadRound(index) {
   pendingLatLng = null;
 
   clearRevealLayers();
+  resetPhotoViewport();
   setHour(DEFAULT_GUESS_HOUR);
   hourDialEl.disabled = false;
   hourPrevBtn.disabled = false;
@@ -300,3 +301,264 @@ async function initGame() {
 }
 
 initGame();
+
+
+// --- Interactive Photo Zoom & Pan (Zoom + Move Around Simultaneously) ---
+const photoStageEl = document.getElementById("photo-stage");
+const photoCanvasEl = document.getElementById("photo-canvas");
+const zoomInBtn = document.getElementById("photo-zoom-in");
+const zoomOutBtn = document.getElementById("photo-zoom-out");
+const zoomResetBtn = document.getElementById("photo-zoom-reset");
+const zoomReadoutEl = document.getElementById("photo-zoom-readout");
+
+const MIN_PHOTO_ZOOM = 1;
+const MAX_PHOTO_ZOOM = 6;
+const ZOOM_STEP = 1.25;
+
+let photoScale = 1;
+let photoTranslateX = 0;
+let photoTranslateY = 0;
+
+let isPointerDown = false;
+let didDragMove = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let dragOriginX = 0;
+let dragOriginY = 0;
+
+let activeTouchPointers = new Map();
+let pinchStartDistance = null;
+let pinchStartScale = 1;
+let pinchStartMidClient = null;
+let pinchStartTranslate = { x: 0, y: 0 };
+
+function clampPhotoPan(tx, ty, scale) {
+  if (!photoStageEl) return { x: tx, y: ty };
+  const stageRect = photoStageEl.getBoundingClientRect();
+  if (!stageRect.width || !stageRect.height) return { x: tx, y: ty };
+
+  // Allow generous movement around when zoomed in, while keeping image anchored inside stage
+  const scaledW = stageRect.width * scale;
+  const scaledH = stageRect.height * scale;
+
+  const maxPanX = Math.max(stageRect.width * 0.45, Math.abs(scaledW - stageRect.width) * 0.65);
+  const maxPanY = Math.max(stageRect.height * 0.45, Math.abs(scaledH - stageRect.height) * 0.65);
+
+  const clampedX = Math.max(-maxPanX, Math.min(maxPanX, tx));
+  const clampedY = Math.max(-maxPanY, Math.min(maxPanY, ty));
+  return { x: clampedX, y: clampedY };
+}
+
+function applyPhotoTransform() {
+  if (!photoCanvasEl) return;
+  const clamped = clampPhotoPan(photoTranslateX, photoTranslateY, photoScale);
+  photoTranslateX = clamped.x;
+  photoTranslateY = clamped.y;
+
+  photoCanvasEl.style.transform = `translate3d(${photoTranslateX}px, ${photoTranslateY}px, 0) scale(${photoScale})`;
+  if (zoomReadoutEl) {
+    zoomReadoutEl.textContent = `${Math.round(photoScale * 100)}%`;
+  }
+}
+
+function resetPhotoViewport() {
+  photoScale = 1;
+  photoTranslateX = 0;
+  photoTranslateY = 0;
+  isPointerDown = false;
+  didDragMove = false;
+  pinchStartDistance = null;
+  if (photoStageEl) {
+    photoStageEl.classList.remove("is-panning");
+  }
+  applyPhotoTransform();
+}
+
+function zoomPhotoAtClientPoint(targetScale, clientX, clientY) {
+  if (!photoStageEl) return;
+  const clampedScale = Math.max(MIN_PHOTO_ZOOM, Math.min(MAX_PHOTO_ZOOM, targetScale));
+  if (Math.abs(clampedScale - photoScale) < 0.0001) return;
+
+  const rect = photoStageEl.getBoundingClientRect();
+  const focusX = clientX != null ? clientX - rect.left : rect.width / 2;
+  const focusY = clientY != null ? clientY - rect.top : rect.height / 2;
+
+  const scaleRatio = clampedScale / photoScale;
+  photoTranslateX = focusX - (focusX - photoTranslateX) * scaleRatio;
+  photoTranslateY = focusY - (focusY - photoTranslateY) * scaleRatio;
+  photoScale = clampedScale;
+
+  if (Math.abs(photoScale - 1) < 0.01 && clientX == null) {
+    photoTranslateX = 0;
+    photoTranslateY = 0;
+  }
+
+  applyPhotoTransform();
+}
+
+function getTouchDistance(p1, p2) {
+  return Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+}
+
+function getTouchMidpoint(p1, p2) {
+  return {
+    clientX: (p1.clientX + p2.clientX) / 2,
+    clientY: (p1.clientY + p2.clientY) / 2
+  };
+}
+
+if (photoStageEl) {
+  // Wheel zoom centered on cursor while letting user pan freely at any time
+  photoStageEl.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+      zoomPhotoAtClientPoint(photoScale * factor, e.clientX, e.clientY);
+    },
+    { passive: false }
+  );
+
+  // Pointer drag pan (works at 100% and any zoom level, including while zooming)
+  photoStageEl.addEventListener("pointerdown", (e) => {
+    if (e.target && e.target.closest(".photo-zoom-hud")) return;
+    activeTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+
+    if (activeTouchPointers.size === 2) {
+      const pts = Array.from(activeTouchPointers.values());
+      pinchStartDistance = Math.max(1, getTouchDistance(pts[0], pts[1]));
+      pinchStartScale = photoScale;
+      pinchStartMidClient = getTouchMidpoint(pts[0], pts[1]);
+      pinchStartTranslate = { x: photoTranslateX, y: photoTranslateY };
+      isPointerDown = false;
+      return;
+    }
+
+    isPointerDown = true;
+    didDragMove = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragOriginX = photoTranslateX;
+    dragOriginY = photoTranslateY;
+    photoStageEl.classList.add("is-panning");
+    if (photoStageEl.setPointerCapture) {
+      try {
+        photoStageEl.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+  });
+
+  photoStageEl.addEventListener("pointermove", (e) => {
+    if (activeTouchPointers.has(e.pointerId)) {
+      activeTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
+    }
+
+    // Two-finger pinch zoom + simultaneous two-finger pan
+    if (activeTouchPointers.size === 2 && pinchStartDistance && pinchStartMidClient) {
+      const pts = Array.from(activeTouchPointers.values());
+      const currentDist = Math.max(1, getTouchDistance(pts[0], pts[1]));
+      const currentMid = getTouchMidpoint(pts[0], pts[1]);
+      const nextScale = Math.max(
+        MIN_PHOTO_ZOOM,
+        Math.min(MAX_PHOTO_ZOOM, pinchStartScale * (currentDist / pinchStartDistance))
+      );
+
+      const rect = photoStageEl.getBoundingClientRect();
+      const midX = currentMid.clientX - rect.left;
+      const midY = currentMid.clientY - rect.top;
+      const scaleRatio = nextScale / pinchStartScale;
+
+      const panDeltaX = currentMid.clientX - pinchStartMidClient.clientX;
+      const panDeltaY = currentMid.clientY - pinchStartMidClient.clientY;
+
+      photoScale = nextScale;
+      photoTranslateX =
+        midX - (midX - pinchStartTranslate.x) * scaleRatio + panDeltaX;
+      photoTranslateY =
+        midY - (midY - pinchStartTranslate.y) * scaleRatio + panDeltaY;
+      didDragMove = true;
+      applyPhotoTransform();
+      return;
+    }
+
+    if (!isPointerDown) return;
+    const dx = e.clientX - dragStartX;
+    const dy = e.clientY - dragStartY;
+    if (Math.hypot(dx, dy) > 3) {
+      didDragMove = true;
+    }
+    photoTranslateX = dragOriginX + dx;
+    photoTranslateY = dragOriginY + dy;
+    applyPhotoTransform();
+  });
+
+  function handlePointerEnd(e) {
+    activeTouchPointers.delete(e.pointerId);
+    if (activeTouchPointers.size < 2) {
+      pinchStartDistance = null;
+      pinchStartMidClient = null;
+    }
+    if (e.pointerId !== undefined && photoStageEl.releasePointerCapture) {
+      try {
+        photoStageEl.releasePointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+    if (activeTouchPointers.size === 0) {
+      isPointerDown = false;
+      photoStageEl.classList.remove("is-panning");
+      setTimeout(() => {
+        didDragMove = false;
+      }, 0);
+    }
+  }
+
+  photoStageEl.addEventListener("pointerup", handlePointerEnd);
+  photoStageEl.addEventListener("pointercancel", handlePointerEnd);
+
+  // Double-click toggles quick zoom in / reset
+  photoStageEl.addEventListener("dblclick", (e) => {
+    if (e.target && e.target.closest(".photo-zoom-hud")) return;
+    if (photoScale > 1.05) {
+      resetPhotoViewport();
+    } else {
+      zoomPhotoAtClientPoint(2.25, e.clientX, e.clientY);
+    }
+  });
+}
+
+if (zoomInBtn) {
+  zoomInBtn.addEventListener("click", () => {
+    zoomPhotoAtClientPoint(photoScale * ZOOM_STEP);
+  });
+}
+
+if (zoomOutBtn) {
+  zoomOutBtn.addEventListener("click", () => {
+    zoomPhotoAtClientPoint(photoScale / ZOOM_STEP);
+  });
+}
+
+if (zoomResetBtn) {
+  zoomResetBtn.addEventListener("click", () => {
+    resetPhotoViewport();
+  });
+}
+
+// Keyboard shortcuts for inspecting the photo (+ / - / 0)
+document.addEventListener("keydown", (e) => {
+  if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
+    return;
+  }
+  if (e.key === "+" || e.key === "=") {
+    e.preventDefault();
+    zoomPhotoAtClientPoint(photoScale * ZOOM_STEP);
+  } else if (e.key === "-" || e.key === "_") {
+    e.preventDefault();
+    zoomPhotoAtClientPoint(photoScale / ZOOM_STEP);
+  } else if (e.key === "0") {
+    e.preventDefault();
+    resetPhotoViewport();
+  }
+});
+
+resetPhotoViewport();

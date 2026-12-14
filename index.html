@@ -43,9 +43,55 @@
       <!-- Primary Photo Stage -->
       <section class="photo-col" aria-label="Photowalk photograph">
         <figure class="shot photo-frame" id="photo-frame">
-          <img id="photo-img" src="" alt="Stockholm photowalk scene" />
+          <div
+            class="photo-stage"
+            id="photo-stage"
+            role="region"
+            aria-label="Zoomable and pannable photowalk photograph"
+          >
+            <div class="photo-canvas" id="photo-canvas">
+              <img
+                id="photo-img"
+                src=""
+                alt="Stockholm photowalk scene"
+                draggable="false"
+              />
+            </div>
+
+            <div class="photo-zoom-hud" aria-label="Photo zoom and pan controls">
+              <button
+                id="photo-zoom-in"
+                class="zoom-btn"
+                type="button"
+                aria-label="Zoom in on photo"
+                title="Zoom in (+)"
+              >
+                +
+              </button>
+              <button
+                id="photo-zoom-out"
+                class="zoom-btn"
+                type="button"
+                aria-label="Zoom out of photo"
+                title="Zoom out (−)"
+              >
+                −
+              </button>
+              <span id="photo-zoom-readout" class="zoom-readout">100%</span>
+              <button
+                id="photo-zoom-reset"
+                class="zoom-btn zoom-reset"
+                type="button"
+                aria-label="Reset photo zoom and position"
+                title="Reset view"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+
           <figcaption class="shot-bar">
-            <span id="frame-caption">Frame 01 · Pin spot &amp; set hour · Enter to guess</span>
+            <span id="frame-caption">Frame 01 · Scroll/drag to inspect · Pin spot &amp; set hour</span>
           </figcaption>
         </figure>
 
