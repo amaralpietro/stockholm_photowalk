@@ -30,15 +30,21 @@ const finalScreenEl = document.getElementById("final-screen");
 const roundLabelEl = document.getElementById("round-label");
 const totalScoreEl = document.getElementById("total-score");
 const photoImgEl = document.getElementById("photo-img");
+const photoPhotographerEl = document.getElementById("photo-photographer-name");
 
 const hourDrumListEl = document.getElementById("hour-drum-list");
+const hourUpBtn = document.getElementById("hour-up-btn");
+const hourDownBtn = document.getElementById("hour-down-btn");
 const DRUM_ITEM_HEIGHT = 40;
+const DRUM_DRAG_SENSITIVITY = 0.55;
+const DRUM_WHEEL_THRESHOLD = 48;
 let drumItems = [];
 let isDrumScrollingProgrammatically = false;
 let drumScrollTimeout = null;
 let isDrumDragging = false;
 let drumDragStartY = 0;
 let drumDragStartScrollTop = 0;
+let drumWheelAccum = 0;
 
 function buildHourDrum() {
   if (!hourDrumListEl) return;
@@ -81,6 +87,8 @@ function setDrumDisabled(disabled) {
   hourDrumListEl.classList.toggle("is-disabled", Boolean(disabled));
   hourDrumListEl.setAttribute("aria-disabled", String(Boolean(disabled)));
   hourDrumListEl.tabIndex = disabled ? -1 : 0;
+  if (hourUpBtn) hourUpBtn.disabled = Boolean(disabled);
+  if (hourDownBtn) hourDownBtn.disabled = Boolean(disabled);
 }
 
 const resultCreditEl = document.getElementById("result-credit");
@@ -177,7 +185,7 @@ setHour(DEFAULT_GUESS_HOUR, false);
 
 if (hourDrumListEl) {
   hourDrumListEl.addEventListener("scroll", () => {
-    if (hasGuessed) return;
+    if (hasGuessed || isDrumDragging) return;
     const rawIndex = Math.round(hourDrumListEl.scrollTop / DRUM_ITEM_HEIGHT);
     const clamped = Math.max(0, Math.min(23, rawIndex));
     if (clamped !== selectedHour) {
@@ -188,32 +196,52 @@ if (hourDrumListEl) {
     if (!isDrumScrollingProgrammatically) {
       clearTimeout(drumScrollTimeout);
       drumScrollTimeout = setTimeout(() => {
-        hourDrumListEl.scrollTo({
-          top: selectedHour * DRUM_ITEM_HEIGHT,
-          behavior: "smooth"
-        });
-      }, 90);
+        setHour(selectedHour, true);
+      }, 160);
     }
   });
 
   hourDrumListEl.addEventListener("wheel", (e) => {
     if (hasGuessed) return;
     e.preventDefault();
-    const step = e.deltaY > 0 ? 1 : -1;
-    setHour(selectedHour + step, true);
+    drumWheelAccum += e.deltaY;
+    if (Math.abs(drumWheelAccum) >= DRUM_WHEEL_THRESHOLD) {
+      const steps = Math.trunc(drumWheelAccum / DRUM_WHEEL_THRESHOLD);
+      drumWheelAccum -= steps * DRUM_WHEEL_THRESHOLD;
+      setHour(selectedHour + steps, true);
+    }
   }, { passive: false });
+
+  hourDrumListEl.addEventListener("scroll", () => {
+    if (hourDrumListEl.scrollLeft !== 0) {
+      hourDrumListEl.scrollLeft = 0;
+    }
+  }, { passive: true });
 
   hourDrumListEl.addEventListener("pointerdown", (e) => {
     if (hasGuessed) return;
     isDrumDragging = true;
     drumDragStartY = e.clientY;
     drumDragStartScrollTop = hourDrumListEl.scrollTop;
+    hourDrumListEl.scrollLeft = 0;
   });
 
   hourDrumListEl.addEventListener("pointermove", (e) => {
     if (!isDrumDragging || hasGuessed) return;
-    const dy = e.clientY - drumDragStartY;
-    hourDrumListEl.scrollTop = drumDragStartScrollTop - dy;
+    if (hourDrumListEl.scrollLeft !== 0) {
+      hourDrumListEl.scrollLeft = 0;
+    }
+    const dy = (e.clientY - drumDragStartY) * DRUM_DRAG_SENSITIVITY;
+    const nextScrollTop = Math.max(
+      0,
+      Math.min(23 * DRUM_ITEM_HEIGHT, drumDragStartScrollTop - dy)
+    );
+    hourDrumListEl.scrollTop = nextScrollTop;
+    const previewHour = Math.max(0, Math.min(23, Math.round(nextScrollTop / DRUM_ITEM_HEIGHT)));
+    if (previewHour !== selectedHour) {
+      selectedHour = previewHour;
+      updateDrumVisualStates(previewHour);
+    }
   });
 
   const endDrumDrag = () => {
@@ -235,6 +263,20 @@ if (hourDrumListEl) {
       e.preventDefault();
       setHour(selectedHour + 1, true);
     }
+  });
+}
+
+if (hourUpBtn) {
+  hourUpBtn.addEventListener("click", () => {
+    if (hasGuessed) return;
+    setHour(selectedHour - 1, true);
+  });
+}
+
+if (hourDownBtn) {
+  hourDownBtn.addEventListener("click", () => {
+    if (hasGuessed) return;
+    setHour(selectedHour + 1, true);
   });
 }
 
@@ -369,6 +411,9 @@ function loadRound(index) {
   roundLabelEl.textContent = `${currentIndex + 1} / ${activePhotos.length}`;
 
   const imgPath = normalizeImagePath(photo.image);
+  if (photoPhotographerEl) {
+    photoPhotographerEl.textContent = photo.photographer || "Unknown Photographer";
+  }
   photoImgEl.src = imgPath;
   photoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
   resultPhotoImgEl.src = imgPath;
@@ -442,7 +487,7 @@ function submitGuess() {
     roundScore
   });
 
-  resultCreditEl.textContent = `Photo by ${photo.photographer}`;
+  resultCreditEl.textContent = photo.photographer || "Unknown Photographer";
   resultWalkTitleEl.textContent = photo.walkLabel;
   resultActualTimeEl.textContent = actualFormatted;
   resultTimeDiffEl.textContent =
@@ -571,23 +616,41 @@ function clampPhotoPan(tx, ty, scale) {
     return { x: 0, y: 0 };
   }
 
-  const stageWidth = photoStageEl.clientWidth;
-  const stageHeight = photoImgEl ? photoImgEl.clientHeight : photoStageEl.clientHeight;
-  if (!stageWidth || !stageHeight) {
+  const stageRect = photoStageEl.getBoundingClientRect();
+  const imgRect = photoImgEl ? photoImgEl.getBoundingClientRect() : stageRect;
+  const stageWidth = stageRect.width || photoStageEl.clientWidth;
+  const stageHeight = stageRect.height || photoStageEl.clientHeight;
+  const baseWidth = (photoImgEl && photoImgEl.clientWidth) || imgRect.width || stageWidth;
+  const baseHeight = (photoImgEl && photoImgEl.clientHeight) || imgRect.height || stageHeight;
+
+  if (!stageWidth || !stageHeight || !baseWidth || !baseHeight) {
     return { x: 0, y: 0 };
   }
 
-  // Scaled image dimensions relative to unzoomed stage bounds
-  const scaledWidth = stageWidth * scale;
-  const scaledHeight = stageHeight * scale;
+  const scaledWidth = baseWidth * scale;
+  const scaledHeight = baseHeight * scale;
+  const baseOffsetLeft = Math.max(0, (stageWidth - baseWidth) / 2);
+  const baseOffsetTop = Math.max(0, (stageHeight - baseHeight) / 2);
 
-  // Left edge of scaled image must be <= 0 and right edge >= stageWidth
-  const minX = Math.min(0, stageWidth - scaledWidth);
-  const maxX = 0;
+  let minX;
+  let maxX;
+  if (scaledWidth <= stageWidth) {
+    const centeredLeft = (stageWidth - scaledWidth) / 2;
+    minX = maxX = centeredLeft - baseOffsetLeft;
+  } else {
+    minX = stageWidth - baseOffsetLeft - scaledWidth;
+    maxX = -baseOffsetLeft;
+  }
 
-  // Top edge of scaled image must be <= 0 and bottom edge >= stageHeight
-  const minY = Math.min(0, stageHeight - scaledHeight);
-  const maxY = 0;
+  let minY;
+  let maxY;
+  if (scaledHeight <= stageHeight) {
+    const centeredTop = (stageHeight - scaledHeight) / 2;
+    minY = maxY = centeredTop - baseOffsetTop;
+  } else {
+    minY = stageHeight - baseOffsetTop - scaledHeight;
+    maxY = -baseOffsetTop;
+  }
 
   return {
     x: Math.max(minX, Math.min(maxX, tx)),

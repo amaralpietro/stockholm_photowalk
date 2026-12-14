@@ -91,6 +91,10 @@
                 </button>
               </div>
             </div>
+            <div class="shot-bar" id="photo-credit-bar">
+              <span class="shot-credit-label">Photo by</span>
+              <strong class="shot-credit-name" id="photo-photographer-name"></strong>
+            </div>
           </figure>
         </section>
 
@@ -137,6 +141,26 @@
                   aria-activedescendant="hour-opt-12"
                 ></div>
                 <span class="alarm-drum-colon" aria-hidden="true">:00</span>
+                <div class="alarm-drum-arrows" aria-label="Adjust hour with arrows">
+                  <button
+                    id="hour-up-btn"
+                    class="alarm-arrow-btn"
+                    type="button"
+                    aria-label="Increase hour"
+                    title="Previous / earlier hour"
+                  >
+                    &#9650;
+                  </button>
+                  <button
+                    id="hour-down-btn"
+                    class="alarm-arrow-btn"
+                    type="button"
+                    aria-label="Decrease hour"
+                    title="Next / later hour"
+                  >
+                    &#9660;
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -160,8 +184,8 @@
         <!-- Left Column: Context, Actual Time & Result Map -->
         <div class="result-left">
           <div class="result-meta">
-            <div class="result-credit" id="result-credit"></div>
-            <h2 class="result-walk-title" id="result-walk-title"></h2>
+            <div class="result-walk-volume" id="result-walk-title"></div>
+            <h2 class="result-photographer-highlight" id="result-credit"></h2>
             <div class="result-time-row">
               <span class="result-actual-time" id="result-actual-time"></span>
               <span class="result-time-diff" id="result-time-diff"></span>

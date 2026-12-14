@@ -236,11 +236,14 @@ h2 {
   position: relative;
   width: 100%;
   overflow: hidden;
-  background: var(--paper);
+  background: var(--cream);
   cursor: grab;
   touch-action: none;
   user-select: none;
   line-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
 .photo-stage.is-zoomed {
@@ -258,13 +261,22 @@ h2 {
   will-change: transform;
 }
 
+.photo-canvas {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
 .photo-canvas img {
   display: block;
-  width: 100%;
-  max-width: 100%;
+  width: auto;
   height: auto;
-  max-height: 82vh;
-  object-fit: cover;
+  max-width: 100%;
+  max-height: 78vh;
+  object-fit: contain;
   pointer-events: none;
   -webkit-user-drag: none;
 }
@@ -325,13 +337,27 @@ h2 {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 9px 14px;
   border-top: 1px solid var(--line);
   background: var(--paper);
-  font: 11px/1.4 var(--mono);
-  letter-spacing: 0.06em;
+  font: 11px/1.35 var(--mono);
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.shot-credit-name {
+  font-family: var(--sans);
+  font-size: clamp(20px, 1.8vw, 25px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--cream);
+  background: var(--accent);
+  padding: 4px 10px;
+  border: 1px solid var(--ink);
+  display: inline-block;
 }
 
 /* Adam's .facts definition list (appears after guess) */
@@ -493,6 +519,7 @@ aside {
   background: #0A0A0A;
   border: 1px solid rgba(242, 238, 227, 0.22);
   overflow: hidden;
+  touch-action: pan-y;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -517,7 +544,9 @@ aside {
   z-index: 3;
   height: 100%;
   width: 92px;
+  overflow-x: hidden;
   overflow-y: auto;
+  touch-action: pan-y;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -580,6 +609,39 @@ aside {
   padding-left: 2px;
   pointer-events: none;
   user-select: none;
+}
+
+.alarm-drum-arrows {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alarm-arrow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  background: #181818;
+  border: 1px solid rgba(242, 139, 121, 0.5);
+  color: #F28B79;
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.alarm-arrow-btn:hover:not(:disabled) {
+  background: #EE6B56;
+  border-color: #EE6B56;
+  color: #121212;
 }
 
 /* Inline Post-Guess Score Badge */
@@ -710,7 +772,7 @@ button.ghost:hover:not(:disabled) {
   }
 
   .photo-canvas img {
-    max-height: 65vh;
+    max-height: 62vh;
   }
 
   #map,
@@ -738,23 +800,27 @@ button.ghost:hover:not(:disabled) {
   gap: 12px;
 }
 
-.result-credit {
+.result-walk-volume {
   font: 600 12px/1.2 var(--mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
 
-.result-walk-title {
+.result-photographer-highlight {
+  display: inline-block;
   font-family: var(--sans);
-  font-size: clamp(19px, 1.8vw, 24px);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-size: clamp(20px, 1.8vw, 25px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   text-transform: none;
-  color: var(--accent);
-  margin: 0 0 8px;
+  color: var(--cream);
+  background: var(--accent);
+  padding: 4px 10px;
+  border: 1px solid var(--ink);
+  margin: 0 0 10px;
 }
 
 .result-time-row {
