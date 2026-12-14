@@ -1,132 +1,421 @@
+:root {
+  --cream: #E9E4D6;
+  --paper: #F2EEE3;
+  --ink: #0E0E0E;
+  --muted: #5E5A52;
+  --line: #0E0E0E;
+  --accent: #6E3B1C;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
 * {
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #111317;
-  color: #f3f5f8;
+[hidden] {
+  display: none !important;
 }
 
-.topbar {
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font: 17px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* Adam Flambo Masthead & Footer */
+.masthead,
+.foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.9rem 1.25rem;
-  background: #181c22;
-  border-bottom: 1px solid #282e38;
+  gap: 16px;
+  padding: 16px clamp(18px, 4vw, 40px);
+  font: 12px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.topbar h1 {
+.masthead {
+  border-bottom: 1px solid var(--line);
+  background: var(--cream);
+}
+
+.masthead-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.masthead a {
+  text-decoration: none;
+}
+
+.masthead a:hover {
+  color: var(--accent);
+}
+
+.masthead-sep,
+.masthead-title {
+  color: var(--muted);
+}
+
+.hud-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.hud-meta strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.foot {
+  border-top: 1px solid var(--line);
+  margin-top: 64px;
+  color: var(--muted);
+}
+
+/* Main Page Wrap */
+.wrap {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 0 clamp(18px, 4vw, 40px);
+}
+
+.game-page {
+  padding-top: 24px;
+}
+
+.intro-head {
+  margin: 0 0 22px;
+}
+
+.kicker {
+  font: 12px/1.2 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 8px;
+}
+
+h1 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  font-size: clamp(32px, 5vw, 54px);
+  margin: 0 0 10px;
+}
+
+h2 {
+  font-size: 13px;
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 400;
   margin: 0;
-  font-size: 1.15rem;
 }
 
-.stats {
-  display: flex;
-  gap: 1.25rem;
-  font-size: 0.95rem;
+.lede {
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.45;
+  color: var(--muted);
+  max-width: 64ch;
+  margin: 0;
 }
 
-.game-layout {
+/* TimeGuessr-inspired Interactive Workspace inside Adam's Editorial Grid */
+.workspace {
   display: grid;
-  grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.2fr);
-  gap: 1rem;
-  padding: 1rem;
-  min-height: calc(100vh - 58px);
+  grid-template-columns: minmax(0, 1.45fr) minmax(330px, 430px);
+  gap: clamp(20px, 3.5vw, 40px);
+  align-items: start;
+  transition: grid-template-columns 220ms ease;
 }
 
-.photo-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  background: #181c22;
-  border: 1px solid #282e38;
-  border-radius: 12px;
-  padding: 1rem;
+/* Expanded Map State (when user clicks Expand Map or presses M, or after guessing) */
+.workspace.map-expanded {
+  grid-template-columns: minmax(320px, 1fr) minmax(420px, 1.35fr);
+}
+
+/* Left Column: Dominant Photo Stage */
+.shot {
+  margin: 0 0 24px;
 }
 
 .photo-frame {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  background: #0d0f12;
-  border-radius: 8px;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
 }
 
 .photo-frame img {
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: 72vh;
+  object-fit: contain;
+  background: var(--paper);
+}
+
+.photo-frame.is-cover img {
+  aspect-ratio: 4 / 3;
   object-fit: cover;
-  display: block;
 }
 
-.status-text {
-  margin: 0;
-  color: #b8c2d1;
-  font-size: 0.95rem;
-}
-
-.actions {
+.shot-bar {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font: 11px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
-button {
-  padding: 0.65rem 1.1rem;
-  border: 0;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 600;
+.shot-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.ghost-inline {
+  width: auto;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
-  background: #3b82f6;
-  color: #ffffff;
 }
 
-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.ghost-inline:hover {
+  background: var(--ink);
+  color: var(--cream);
 }
 
-#next-btn {
-  background: #10b981;
+/* Adam's .facts definition list (appears after guess) */
+.facts {
+  margin: 0;
+  border-top: 1px solid var(--line);
 }
 
-.round-result {
-  padding: 0.85rem;
-  border-radius: 8px;
-  background: #202630;
-  border: 1px solid #323b4a;
-  line-height: 1.45;
-  font-size: 0.92rem;
+.facts > div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.map-panel {
-  min-height: 420px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid #282e38;
+.facts dt {
+  font: 12px/1.9 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 16px;
+}
+
+.coords {
+  display: block;
+  font: 13px/1.6 var(--mono);
+  color: var(--muted);
+  user-select: all;
+}
+
+/* Right Column: Sticky .rsvp Map & Guess Box */
+aside {
+  position: sticky;
+  top: 20px;
+}
+
+.rsvp {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 18px;
+  margin: 0;
+}
+
+.box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.box-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.avail {
+  margin: 0;
+  font: 11px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.avail.is-ready {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.map-frame {
+  border: 1px solid var(--line);
+  background: var(--cream);
+  margin: 0 0 14px;
 }
 
 #map {
   width: 100%;
-  height: 100%;
-  min-height: 420px;
+  height: 340px;
+  transition: height 220ms ease;
 }
 
-@media (max-width: 820px) {
-  .game-layout {
-    grid-template-columns: 1fr;
-    min-height: auto;
+.workspace.map-expanded #map {
+  height: 480px;
+}
+
+/* Inline Post-Guess Score Badge */
+.revealed-box {
+  padding: 14px 16px;
+  margin: 0 0 14px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+}
+
+.revealed-box .score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+
+.revealed-box .score-pts {
+  font: 600 16px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.revealed-box .score-dist {
+  font: 12px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.revealed-box .reveal-title {
+  font-weight: 500;
+  font-size: 16px;
+  margin: 0;
+}
+
+/* Buttons matching Adam's square button styling */
+.btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+button {
+  display: block;
+  width: 100%;
+  padding: 15px 18px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+  font: 500 15px/1 var(--sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+button:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+button.ghost {
+  background: transparent;
+  color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+
+button.ghost:hover:not(:disabled) {
+  color: var(--cream);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.fine {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+
+@media (max-width: 860px) {
+  body {
+    font-size: 16px;
   }
 
-  .map-panel,
-  #map {
-    min-height: 360px;
+  .workspace,
+  .workspace.map-expanded {
+    grid-template-columns: 1fr;
+  }
+
+  aside {
+    position: static;
+  }
+
+  #map,
+  .workspace.map-expanded #map {
+    height: 320px;
   }
 }

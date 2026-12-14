@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Stockholm Photowalk Guesser</title>
+  <title>Stockholm Photowalk Guesser — Stockholm Photo Walks</title>
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -11,33 +11,119 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <h1>Stockholm Photowalk Guesser</h1>
-    <div class="stats">
-      <span>Round: <strong id="round-label">1 / 1</strong></span>
-      <span>Total Score: <strong id="total-score">0</strong></span>
+  <!-- Adam Flambo masthead -->
+  <header class="masthead">
+    <div class="masthead-left">
+      <a href="https://walks.adamflambo.com/" target="_blank" rel="noopener">
+        Stockholm Photo Walks
+      </a>
+      <span class="masthead-sep">/</span>
+      <span class="masthead-title">Photowalk Guesser</span>
+    </div>
+
+    <div class="hud-meta">
+      <span>ROUND <strong id="round-label">1 / 1</strong></span>
+      <span>·</span>
+      <span>SCORE <strong id="total-score">0</strong></span>
     </div>
   </header>
 
-  <main class="game-layout">
-    <section class="photo-panel">
-      <div class="photo-frame">
-        <img id="photo-img" src="" alt="Stockholm photowalk scene" />
-      </div>
-      <p id="status-text" class="status-text">
-        Click on the Stockholm map to place your guess pin.
+  <main class="wrap game-page">
+    <!-- Compact editorial header -->
+    <section class="intro-head">
+      <p class="kicker">Stockholm Photo Walks · Location Guesser</p>
+      <h1>Where in Stockholm?</h1>
+      <p class="lede">
+        Inspect the frame, expand the map to place your pin, and lock in your guess. Within 20 meters scores 1,000 points (−20 pts per 20 m beyond).
       </p>
-      <div class="actions">
-        <button id="guess-btn" type="button" disabled>Lock In Guess</button>
-        <button id="next-btn" type="button" hidden>Next Photo</button>
-      </div>
-      <div id="round-result" class="round-result" hidden></div>
     </section>
 
-    <section class="map-panel">
-      <div id="map" aria-label="Interactive map of Stockholm"></div>
-    </section>
+    <!-- Main workspace: Dominant Photo Stage + Interactive Expandable Map Dock -->
+    <div class="workspace" id="workspace">
+      <!-- Primary Photo Stage -->
+      <section class="photo-col" aria-label="Photowalk photograph">
+        <figure class="shot photo-frame" id="photo-frame">
+          <img id="photo-img" src="" alt="Stockholm photowalk scene" />
+          <figcaption class="shot-bar">
+            <span id="frame-caption">Frame 01 · Click map to place pin · Press Enter to guess</span>
+            <div class="shot-controls">
+              <button id="zoom-toggle" class="ghost-inline" type="button" title="Toggle Fit or Fill">
+                Fit / Fill
+              </button>
+            </div>
+          </figcaption>
+        </figure>
+
+        <!-- Post-guess editorial ledger (hidden before guess so pre-guess stays distraction-free) -->
+        <dl class="facts" id="photo-facts" hidden>
+          <div>
+            <dt>Walk</dt>
+            <dd id="fact-walk"></dd>
+          </div>
+          <div>
+            <dt>Credit</dt>
+            <dd id="fact-photographer"></dd>
+          </div>
+          <div>
+            <dt>Coords</dt>
+            <dd><span class="coords" id="fact-coords"></span></dd>
+          </div>
+          <div>
+            <dt>Note</dt>
+            <dd id="fact-note"></dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Sticky / Expandable Map & Decision Dock -->
+      <aside class="guess-col" id="guess-dock">
+        <div class="rsvp guess-box">
+          <div class="box-head">
+            <div class="box-title-group">
+              <h2>Stockholm Map</h2>
+              <span class="avail" id="pin-state">Click map to pin</span>
+            </div>
+            <button
+              id="expand-map-btn"
+              class="ghost-inline"
+              type="button"
+              aria-expanded="false"
+              title="Toggle large map view (M)"
+            >
+              Expand Map
+            </button>
+          </div>
+
+          <div class="map-frame">
+            <div id="map" aria-label="Interactive map of Stockholm"></div>
+          </div>
+
+          <!-- Inline post-guess score badge -->
+          <div id="round-result" class="revealed-box" hidden></div>
+
+          <div class="btn-stack">
+            <button id="guess-btn" type="button" disabled>
+              Make Guess
+            </button>
+            <button id="next-btn" class="ghost" type="button" hidden>
+              Next Photo
+            </button>
+          </div>
+
+          <p id="status-text" class="fine status-line">
+            Tip: Hover or expand the map for street-level precision. Shortcut: Enter to confirm, M to resize map.
+          </p>
+        </div>
+      </aside>
+    </div>
   </main>
+
+  <footer class="foot">
+    <span>Stockholm Photo Walks · Guesser</span>
+    <a href="https://walks.adamflambo.com/" target="_blank" rel="noopener">
+      walks.adamflambo.com
+    </a>
+  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/photos.js"></script>
