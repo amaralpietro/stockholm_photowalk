@@ -1,4 +1,4 @@
-const PHOTOWALK_PHOTOS = [
+const FALLBACK_PHOTOWALK_PHOTOS = [
   {
     id: "walk-16-01",
     image: "assets/photos/e-hYPmClue2-s2qcu3aL3_a2.jpg",
@@ -10,3 +10,101 @@ const PHOTOWALK_PHOTOS = [
     lng: 18.073737268042056
   }
 ];
+
+function parseBooleanActive(val) {
+  if (typeof val === "boolean") return val;
+  if (val === undefined || val === null || String(val).trim() === "") return true;
+  const normalized = String(val).trim().toLowerCase();
+  return normalized === "true" || normalized === "1" || normalized === "yes";
+}
+
+function parseCsvLine(line) {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    const next = line[i + 1];
+
+    if (ch === '"') {
+      if (inQuotes && next === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+function parsePhotosCsv(csvText) {
+  const lines = csvText
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  if (lines.length < 2) return [];
+
+  const headers = parseCsvLine(lines[0]).map((h) => h.trim().toLowerCase());
+  const records = [];
+
+  for (let i = 1; i < lines.length; i += 1) {
+    const values = parseCsvLine(lines[i]);
+    const row = {};
+    headers.forEach((h, idx) => {
+      row[h] = (values[idx] ?? "").trim();
+    });
+
+    if (!parseBooleanActive(row.active)) continue;
+
+    const hourNum = Number(row.hour);
+    const validHour = Number.isFinite(hourNum)
+      ? Math.max(0, Math.min(23, Math.round(hourNum)))
+      : 12;
+
+    const latNum = Number(row.lat);
+    const lngNum = Number(row.lng);
+    if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) continue;
+
+    const formattedHour = `${String(validHour).padStart(2, "0")}:00`;
+    records.push({
+      id: row.id || `photo-${i}`,
+      image: row.image_path || row.image || "",
+      walkLabel: row.walk_label || row.walklabel || "Stockholm Photo Walks",
+      photographer: row.photographer || "Unknown Photographer",
+      hour: validHour,
+      timeLabel: row.time_label || row.timelabel || formattedHour,
+      lat: latNum,
+      lng: lngNum
+    });
+  }
+
+  return records;
+}
+
+async function loadPhotowalkPhotos(csvUrl = "data/photos.csv") {
+  try {
+    const response = await fetch(`${csvUrl}?t=${Date.now()}`, { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const text = await response.text();
+    const parsed = parsePhotosCsv(text);
+    if (parsed.length > 0) {
+      return parsed;
+    }
+  } catch (err) {
+    console.warn("Could not load data/photos.csv via fetch; using fallback dataset.", err);
+  }
+  return FALLBACK_PHOTOWALK_PHOTOS;
+}

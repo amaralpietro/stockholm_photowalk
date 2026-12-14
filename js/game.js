@@ -1,4 +1,5 @@
 const STOCKHOLM_CENTER = [59.3293, 18.0686];
+let activePhotos = [...FALLBACK_PHOTOWALK_PHOTOS];
 const GRACE_RADIUS_METERS = 20;
 const STEP_METERS = 20;
 const STEP_PENALTY_POINTS = 20;
@@ -129,7 +130,7 @@ function clearRevealLayers() {
 }
 
 function loadRound(index) {
-  const photo = PHOTOWALK_PHOTOS[index];
+  const photo = activePhotos[index];
   hasGuessed = false;
   pendingLatLng = null;
 
@@ -143,7 +144,7 @@ function loadRound(index) {
   setTimeout(() => map.invalidateSize(), 60);
 
   const frameNumber = String(index + 1).padStart(2, "0");
-  roundLabelEl.textContent = `${index + 1} / ${PHOTOWALK_PHOTOS.length}`;
+  roundLabelEl.textContent = `${index + 1} / ${activePhotos.length}`;
   frameCaptionEl.textContent = `Frame ${frameNumber} · Pin spot & dial hour · Enter to guess`;
 
   photoImgEl.src = photo.image;
@@ -188,7 +189,7 @@ function submitGuess() {
   hourPrevBtn.disabled = true;
   hourNextBtn.disabled = true;
 
-  const photo = PHOTOWALK_PHOTOS[currentIndex];
+  const photo = activePhotos[currentIndex];
   const distance = haversineMeters(
     pendingLatLng.lat,
     pendingLatLng.lng,
@@ -254,7 +255,7 @@ function submitGuess() {
 
   pinStateEl.textContent = `${Math.round(distance)} m · ${actualFormatted}`;
   guessBtn.hidden = true;
-  const isLastRound = currentIndex >= PHOTOWALK_PHOTOS.length - 1;
+  const isLastRound = currentIndex >= activePhotos.length - 1;
   nextBtn.textContent = isLastRound ? "Play Again" : "Next Photo";
   nextBtn.hidden = false;
   statusTextEl.textContent = `Actual time: ${actualFormatted}. Press Enter to continue.`;
@@ -262,14 +263,22 @@ function submitGuess() {
 
 function advanceRound() {
   if (!hasGuessed) return;
-  if (currentIndex < PHOTOWALK_PHOTOS.length - 1) {
+  if (currentIndex < activePhotos.length - 1) {
     currentIndex += 1;
     loadRound(currentIndex);
   } else {
     currentIndex = 0;
     totalScore = 0;
     totalScoreEl.textContent = "0";
-    loadRound(0);
+    async function initGame() {
+  activePhotos = await loadPhotowalkPhotos("data/photos.csv");
+  currentIndex = 0;
+  totalScore = 0;
+  totalScoreEl.textContent = "0";
+  loadRound(0);
+}
+
+initGame();
   }
 }
 
@@ -292,4 +301,12 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-loadRound(0);
+async function initGame() {
+  activePhotos = await loadPhotowalkPhotos("data/photos.csv");
+  currentIndex = 0;
+  totalScore = 0;
+  totalScoreEl.textContent = "0";
+  loadRound(0);
+}
+
+initGame();
