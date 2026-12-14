@@ -11,6 +11,18 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+  <!-- TimeGuessr-style Corner Round & Score HUD -->
+  <div class="corner-hud" aria-label="Current round and score">
+    <div class="corner-hud-cell">
+      <span class="corner-hud-label">Round</span>
+      <strong class="corner-hud-value" id="round-label">1 / 1</strong>
+    </div>
+    <div class="corner-hud-cell">
+      <span class="corner-hud-label">Score</span>
+      <strong class="corner-hud-value" id="total-score">0</strong>
+    </div>
+  </div>
+
   <!-- Adam Flambo masthead -->
   <header class="masthead">
     <div class="masthead-left">
@@ -20,191 +32,248 @@
       <span class="masthead-sep">/</span>
       <span class="masthead-title">Photowalk Guesser</span>
     </div>
-
-    <div class="hud-meta">
-      <span>ROUND <strong id="round-label">1 / 1</strong></span>
-      <span>·</span>
-      <span>SCORE <strong id="total-score">0</strong></span>
-    </div>
   </header>
 
   <main class="wrap game-page">
-    <!-- Compact editorial header -->
-    <section class="intro-head">
-      <p class="kicker">Stockholm Photo Walks · Location &amp; Time Guesser</p>
-      <h1>Where &amp; When in Stockholm?</h1>
-      <p class="lede">
-        Pin the exact spot on the map and dial in the hour of day. Location scores up to 1,000 pts (≤ 20 m = full points, −20 pts per 20 m beyond) and time scores up to 1,000 pts (exact hour = 1,000 pts, −100 pts per hour off).
-      </p>
-    </section>
-
-    <!-- Main workspace: Full Photo Stage + Always-Expanded Map & Time Dock -->
-    <div class="workspace map-expanded" id="workspace">
-      <!-- Primary Photo Stage -->
-      <section class="photo-col" aria-label="Photowalk photograph">
-        <figure class="shot photo-frame" id="photo-frame">
-          <div
-            class="photo-stage"
-            id="photo-stage"
-            role="region"
-            aria-label="Zoomable and pannable photowalk photograph"
-          >
-            <div class="photo-canvas" id="photo-canvas">
-              <img
-                id="photo-img"
-                src=""
-                alt="Stockholm photowalk scene"
-                draggable="false"
-              />
-            </div>
-
-            <div class="photo-zoom-hud" aria-label="Photo zoom and pan controls">
-              <button
-                id="photo-zoom-in"
-                class="zoom-btn"
-                type="button"
-                aria-label="Zoom in on photo"
-                title="Zoom in (+)"
-              >
-                +
-              </button>
-              <button
-                id="photo-zoom-out"
-                class="zoom-btn"
-                type="button"
-                aria-label="Zoom out of photo"
-                title="Zoom out (−)"
-              >
-                −
-              </button>
-              <span id="photo-zoom-readout" class="zoom-readout">100%</span>
-              <button
-                id="photo-zoom-reset"
-                class="zoom-btn zoom-reset"
-                type="button"
-                aria-label="Reset photo zoom and position"
-                title="Reset view"
-              >
-                Reset
-              </button>
-            </div>
-          </div>
-
-          <figcaption class="shot-bar">
-            <span id="frame-caption">Frame 01 · Scroll/drag to inspect · Pin spot &amp; set hour</span>
-          </figcaption>
-        </figure>
-
-        <!-- Post-guess editorial ledger (hidden before guess so pre-guess stays distraction-free) -->
-        <dl class="facts" id="photo-facts" hidden>
-          <div>
-            <dt>Credit</dt>
-            <dd><strong class="credit-highlight" id="fact-photographer"></strong></dd>
-          </div>
-          <div>
-            <dt>Walk</dt>
-            <dd id="fact-walk"></dd>
-          </div>
-          <div>
-            <dt>Time</dt>
-            <dd id="fact-time"></dd>
-          </div>
-          <div>
-            <dt>Coords</dt>
-            <dd><span class="coords" id="fact-coords"></span></dd>
-          </div>
-        </dl>
+    <!-- Active Guess Screen -->
+    <div id="guess-screen">
+      <section class="intro-head">
+        <h1>Where &amp; When in Stockholm?</h1>
       </section>
 
-      <!-- Sticky Expanded Map & Decision Dock -->
-      <aside class="guess-col" id="guess-dock">
-        <div class="rsvp guess-box">
-          <div class="box-head">
-            <div class="box-title-group">
-              <h2>Stockholm Map</h2>
-              <span class="avail" id="pin-state">Click map to pin</span>
+      <div class="workspace" id="workspace">
+        <!-- Primary Photo Stage -->
+        <section class="photo-col" aria-label="Photowalk photograph">
+          <figure class="shot photo-frame" id="photo-frame">
+            <div
+              class="photo-stage"
+              id="photo-stage"
+              role="region"
+              aria-label="Zoomable and pannable photowalk photograph"
+            >
+              <div class="photo-canvas" id="photo-canvas">
+                <img
+                  id="photo-img"
+                  src=""
+                  alt="Stockholm photowalk scene"
+                  draggable="false"
+                />
+              </div>
+
+              <div class="photo-zoom-hud" aria-label="Photo zoom and pan controls">
+                <button
+                  id="photo-zoom-in"
+                  class="zoom-btn"
+                  type="button"
+                  aria-label="Zoom in on photo"
+                  title="Zoom in (+)"
+                >
+                  +
+                </button>
+                <button
+                  id="photo-zoom-out"
+                  class="zoom-btn"
+                  type="button"
+                  aria-label="Zoom out of photo"
+                  title="Zoom out (−)"
+                >
+                  −
+                </button>
+                <span id="photo-zoom-readout" class="zoom-readout">100%</span>
+                <button
+                  id="photo-zoom-reset"
+                  class="zoom-btn zoom-reset"
+                  type="button"
+                  aria-label="Reset photo zoom and position"
+                  title="Reset view (0)"
+                >
+                  Reset
+                </button>
+              </div>
             </div>
-          </div>
+          </figure>
+        </section>
 
-          <div class="map-frame">
-            <div id="map" aria-label="Interactive map of Stockholm"></div>
-          </div>
+        <!-- Sticky Compact-by-Default, Player-Expandable Map & Decision Dock -->
+        <aside class="guess-col" id="guess-dock">
+          <div class="rsvp guess-box">
+            <div class="box-head">
+              <div class="box-title-group">
+                <h2>Stockholm Map</h2>
+                <span class="avail" id="pin-state">Click map to pin</span>
+              </div>
 
-          <!-- TimeGuessr-style Fixed-Hour Dial -->
-          <div class="time-dial" aria-label="Guess time of day">
-            <div class="dial-top">
-              <label for="hour-dial" class="dial-label">Time of Day (Hour)</label>
-              <output id="hour-display" class="dial-readout" for="hour-dial">12:00</output>
-            </div>
-
-            <div class="dial-controls">
               <button
-                id="hour-prev"
-                class="dial-step"
+                id="map-expand-btn"
+                class="map-toggle-btn"
                 type="button"
-                aria-label="Earlier hour"
-                title="Earlier hour"
+                aria-expanded="false"
+                aria-controls="workspace"
+                title="Toggle larger map (M)"
               >
-                −1h
-              </button>
-
-              <input
-                id="hour-dial"
-                class="dial-slider"
-                type="range"
-                min="0"
-                max="23"
-                step="1"
-                value="12"
-                list="hour-ticks"
-              />
-
-              <button
-                id="hour-next"
-                class="dial-step"
-                type="button"
-                aria-label="Later hour"
-                title="Later hour"
-              >
-                +1h
+                Expand Map
               </button>
             </div>
 
-            <datalist id="hour-ticks">
-              <option value="0" label="00:00"></option>
-              <option value="6" label="06:00"></option>
-              <option value="12" label="12:00"></option>
-              <option value="18" label="18:00"></option>
-              <option value="23" label="23:00"></option>
-            </datalist>
-
-            <div class="dial-scale" aria-hidden="true">
-              <span>00:00</span>
-              <span>06:00</span>
-              <span>12:00</span>
-              <span>18:00</span>
-              <span>23:00</span>
+            <div class="map-frame">
+              <div id="map" aria-label="Interactive map of Stockholm"></div>
             </div>
+
+            <!-- Apple Alarm-Style Hour-Only Picker (Coral Display Aesthetic) -->
+            <div class="time-dial alarm-hour-picker" aria-label="Guess hour of day">
+              <div class="dial-top">
+                <span class="dial-label">Hour Only (00–23)</span>
+                <span class="dial-fixed-mins">:00</span>
+              </div>
+
+              <div class="alarm-drum-shell">
+                <div class="alarm-drum-highlight" aria-hidden="true"></div>
+                <div
+                  id="hour-drum-list"
+                  class="alarm-drum-list"
+                  role="listbox"
+                  tabindex="0"
+                  aria-label="Select hour"
+                  aria-activedescendant="hour-opt-12"
+                ></div>
+                <span class="alarm-drum-colon" aria-hidden="true">:00</span>
+              </div>
+            </div>
+
+            <div class="btn-stack">
+              <button id="guess-btn" type="button" disabled>
+                Make Guess
+              </button>
+            </div>
+
+            <p id="status-text" class="fine status-line">
+              Pick an hour on the dial and place a pin on the map. Shortcuts: M expand map · Enter confirm.
+            </p>
           </div>
-
-          <!-- Inline post-guess score badge -->
-          <div id="round-result" class="revealed-box" hidden></div>
-
-          <div class="btn-stack">
-            <button id="guess-btn" type="button" disabled>
-              Make Guess
-            </button>
-            <button id="next-btn" class="ghost" type="button" hidden>
-              Next Photo
-            </button>
-          </div>
-
-          <p id="status-text" class="fine status-line">
-            Pick an hour on the dial and place a pin on the map. Shortcut: Enter to confirm.
-          </p>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
+
+    <!-- TimeGuessr-Style Single-Screen Round Result View -->
+    <section id="result-screen" class="result-screen" aria-label="Round result" hidden>
+      <div class="result-grid">
+        <!-- Left Column: Context, Actual Time & Result Map -->
+        <div class="result-left">
+          <div class="result-meta">
+            <div class="result-credit" id="result-credit"></div>
+            <h2 class="result-walk-title" id="result-walk-title"></h2>
+            <div class="result-time-row">
+              <span class="result-actual-time" id="result-actual-time"></span>
+              <span class="result-time-diff" id="result-time-diff"></span>
+            </div>
+          </div>
+
+          <div class="result-map-frame">
+            <div id="result-map" aria-label="Result map comparing guess and actual spot"></div>
+          </div>
+
+          <p class="result-distance-caption" id="result-distance-caption"></p>
+        </div>
+
+        <!-- Right Column: Photograph + Score Breakdown & Next Round CTA -->
+        <div class="result-right">
+          <figure class="result-photo-card">
+            <img id="result-photo-img" src="" alt="Photowalk result photograph" />
+          </figure>
+
+          <div class="result-summary-bar">
+            <div class="result-scores">
+              <div class="score-tile">
+                <span class="score-tile-label">Time</span>
+                <div class="score-tile-box">
+                  <strong class="score-tile-pts" id="result-time-pts">0</strong>
+                  <span class="score-tile-max">/1.000</span>
+                </div>
+              </div>
+
+              <div class="score-tile">
+                <span class="score-tile-label">Location</span>
+                <div class="score-tile-box">
+                  <strong class="score-tile-pts" id="result-loc-pts">0</strong>
+                  <span class="score-tile-max">/1.000</span>
+                </div>
+              </div>
+
+              <div class="score-tile">
+                <span class="score-tile-label">Total</span>
+                <div class="score-tile-box score-tile-box--total">
+                  <strong class="score-tile-pts" id="result-total-pts">0</strong>
+                  <span class="score-tile-max">/2.000</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="result-cta-wrap">
+              <span class="result-shortcut-hint">HIT <kbd>ENTER</kbd> OR <kbd>SPACE</kbd> TO CONTINUE</span>
+              <button id="next-btn" class="result-next-btn" type="button">
+                Next Round
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- Final End-of-Game Summary Screen -->
+    <section id="final-screen" class="final-screen" aria-label="Final game result" hidden>
+      <div class="final-card">
+        <div class="final-head">
+          <div>
+            <p class="final-kicker">Game Complete · Stockholm Photo Walks</p>
+            <h1 class="final-title">Final Score</h1>
+          </div>
+
+          <div class="final-total-badge">
+            <strong class="final-total-pts" id="final-total-pts">0</strong>
+            <span class="final-total-max" id="final-max-pts">/ 0</span>
+          </div>
+        </div>
+
+        <div class="final-stats-grid">
+          <div class="final-stat-box">
+            <span class="final-stat-label">Time Points</span>
+            <strong class="final-stat-value" id="final-time-pts">0</strong>
+          </div>
+          <div class="final-stat-box">
+            <span class="final-stat-label">Location Points</span>
+            <strong class="final-stat-value" id="final-loc-pts">0</strong>
+          </div>
+          <div class="final-stat-box">
+            <span class="final-stat-label">Avg. Distance</span>
+            <strong class="final-stat-value" id="final-avg-dist">0 m</strong>
+          </div>
+          <div class="final-stat-box">
+            <span class="final-stat-label">Avg. Time Error</span>
+            <strong class="final-stat-value" id="final-avg-hour">0.0 h</strong>
+          </div>
+        </div>
+
+        <div class="final-table-wrap">
+          <table class="final-table" aria-label="Round by round results">
+            <thead>
+              <tr>
+                <th>Round</th>
+                <th>Walk / Photo</th>
+                <th>Time</th>
+                <th>Distance</th>
+                <th>Points</th>
+              </tr>
+            </thead>
+            <tbody id="final-rounds-body"></tbody>
+          </table>
+        </div>
+
+        <div class="final-actions">
+          <button id="play-again-btn" class="final-play-again-btn" type="button">
+            Play Again
+          </button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="foot">

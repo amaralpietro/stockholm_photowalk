@@ -14,40 +14,110 @@ let totalScore = 0;
 let pendingLatLng = null;
 let selectedHour = DEFAULT_GUESS_HOUR;
 let hasGuessed = false;
+let isGameOver = false;
+let roundHistory = [];
 
 let guessMarker = null;
-let targetMarker = null;
-let graceCircle = null;
-let connectorLine = null;
+let resultGuessMarker = null;
+let resultTargetMarker = null;
+let resultGraceCircle = null;
+let resultConnectorLine = null;
+
+const guessScreenEl = document.getElementById("guess-screen");
+const resultScreenEl = document.getElementById("result-screen");
+const finalScreenEl = document.getElementById("final-screen");
 
 const roundLabelEl = document.getElementById("round-label");
 const totalScoreEl = document.getElementById("total-score");
 const photoImgEl = document.getElementById("photo-img");
-const frameCaptionEl = document.getElementById("frame-caption");
 
-const hourDialEl = document.getElementById("hour-dial");
-const hourDisplayEl = document.getElementById("hour-display");
-const hourPrevBtn = document.getElementById("hour-prev");
-const hourNextBtn = document.getElementById("hour-next");
+const hourDrumListEl = document.getElementById("hour-drum-list");
+const DRUM_ITEM_HEIGHT = 40;
+let drumItems = [];
+let isDrumScrollingProgrammatically = false;
+let drumScrollTimeout = null;
+let isDrumDragging = false;
+let drumDragStartY = 0;
+let drumDragStartScrollTop = 0;
 
-const photoFactsEl = document.getElementById("photo-facts");
-const factPhotographerEl = document.getElementById("fact-photographer");
-const factWalkEl = document.getElementById("fact-walk");
-const factTimeEl = document.getElementById("fact-time");
-const factCoordsEl = document.getElementById("fact-coords");
+function buildHourDrum() {
+  if (!hourDrumListEl) return;
+  hourDrumListEl.innerHTML = "";
+  drumItems = [];
+
+  for (let h = 0; h < 24; h += 1) {
+    const item = document.createElement("div");
+    item.id = `hour-opt-${h}`;
+    item.className = "alarm-drum-item";
+    item.setAttribute("role", "option");
+    item.setAttribute("aria-selected", h === selectedHour ? "true" : "false");
+    item.dataset.hour = String(h);
+    item.textContent = String(h).padStart(2, "0");
+
+    item.addEventListener("click", () => {
+      if (hasGuessed) return;
+      setHour(h, true);
+    });
+
+    hourDrumListEl.appendChild(item);
+    drumItems.push(item);
+  }
+}
+
+function updateDrumVisualStates(activeHour) {
+  drumItems.forEach((item, idx) => {
+    const diff = Math.abs(idx - activeHour);
+    item.classList.toggle("is-selected", diff === 0);
+    item.classList.toggle("is-near", diff === 1);
+    item.setAttribute("aria-selected", diff === 0 ? "true" : "false");
+  });
+  if (hourDrumListEl) {
+    hourDrumListEl.setAttribute("aria-activedescendant", `hour-opt-${activeHour}`);
+  }
+}
+
+function setDrumDisabled(disabled) {
+  if (!hourDrumListEl) return;
+  hourDrumListEl.classList.toggle("is-disabled", Boolean(disabled));
+  hourDrumListEl.setAttribute("aria-disabled", String(Boolean(disabled)));
+  hourDrumListEl.tabIndex = disabled ? -1 : 0;
+}
+
+const resultCreditEl = document.getElementById("result-credit");
+const resultWalkTitleEl = document.getElementById("result-walk-title");
+const resultActualTimeEl = document.getElementById("result-actual-time");
+const resultTimeDiffEl = document.getElementById("result-time-diff");
+const resultDistanceCaptionEl = document.getElementById("result-distance-caption");
+const resultPhotoImgEl = document.getElementById("result-photo-img");
+const resultTimePtsEl = document.getElementById("result-time-pts");
+const resultLocPtsEl = document.getElementById("result-loc-pts");
+const resultTotalPtsEl = document.getElementById("result-total-pts");
+
+const finalTotalPtsEl = document.getElementById("final-total-pts");
+const finalMaxPtsEl = document.getElementById("final-max-pts");
+const finalTimePtsEl = document.getElementById("final-time-pts");
+const finalLocPtsEl = document.getElementById("final-loc-pts");
+const finalAvgDistEl = document.getElementById("final-avg-dist");
+const finalAvgHourEl = document.getElementById("final-avg-hour");
+const finalRoundsBodyEl = document.getElementById("final-rounds-body");
+const playAgainBtn = document.getElementById("play-again-btn");
 
 const pinStateEl = document.getElementById("pin-state");
 const statusTextEl = document.getElementById("status-text");
 const guessBtn = document.getElementById("guess-btn");
 const nextBtn = document.getElementById("next-btn");
-const roundResultEl = document.getElementById("round-result");
 
 const map = L.map("map").setView(STOCKHOLM_CENTER, 12);
-
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
+
+const resultMap = L.map("result-map").setView(STOCKHOLM_CENTER, 12);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: "&copy; OpenStreetMap contributors"
+}).addTo(resultMap);
 
 photoImgEl.addEventListener("error", () => {
   const fallbackSrc = FALLBACK_PHOTOWALK_PHOTOS[0]?.image;
@@ -59,32 +129,114 @@ photoImgEl.addEventListener("error", () => {
   }
 });
 
+resultPhotoImgEl.addEventListener("error", () => {
+  const fallbackSrc = FALLBACK_PHOTOWALK_PHOTOS[0]?.image;
+  if (fallbackSrc && resultPhotoImgEl.getAttribute("src") !== fallbackSrc) {
+    resultPhotoImgEl.src = fallbackSrc;
+  }
+});
+
 function formatHour(hour) {
   const normalized = ((Number(hour) % 24) + 24) % 24;
   return `${String(normalized).padStart(2, "0")}:00`;
 }
 
-function setHour(newHour) {
-  const clamped = Math.max(0, Math.min(23, Number(newHour)));
-  selectedHour = clamped;
-  hourDialEl.value = String(clamped);
-  hourDisplayEl.textContent = formatHour(clamped);
+function formatPoints(value) {
+  return Number(value).toLocaleString("en-US");
 }
 
-hourDialEl.addEventListener("input", (e) => {
-  if (hasGuessed) return;
-  setHour(e.target.value);
-});
+function formatDistanceText(meters) {
+  if (meters >= 1000) {
+    return `${(meters / 1000).toFixed(2).replace(".", ",")} km`;
+  }
+  return `${Math.round(meters)} m`;
+}
 
-hourPrevBtn.addEventListener("click", () => {
-  if (hasGuessed) return;
-  setHour(selectedHour - 1);
-});
+function setHour(newHour, smooth = false) {
+  const clamped = Math.max(0, Math.min(23, Math.round(Number(newHour))));
+  selectedHour = clamped;
+  updateDrumVisualStates(clamped);
 
-hourNextBtn.addEventListener("click", () => {
-  if (hasGuessed) return;
-  setHour(selectedHour + 1);
-});
+  if (hourDrumListEl) {
+    const targetTop = clamped * DRUM_ITEM_HEIGHT;
+    if (Math.abs(hourDrumListEl.scrollTop - targetTop) > 1) {
+      isDrumScrollingProgrammatically = true;
+      hourDrumListEl.scrollTo({
+        top: targetTop,
+        behavior: smooth ? "smooth" : "auto"
+      });
+      setTimeout(() => {
+        isDrumScrollingProgrammatically = false;
+      }, smooth ? 240 : 40);
+    }
+  }
+}
+
+buildHourDrum();
+setHour(DEFAULT_GUESS_HOUR, false);
+
+if (hourDrumListEl) {
+  hourDrumListEl.addEventListener("scroll", () => {
+    if (hasGuessed) return;
+    const rawIndex = Math.round(hourDrumListEl.scrollTop / DRUM_ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(23, rawIndex));
+    if (clamped !== selectedHour) {
+      selectedHour = clamped;
+      updateDrumVisualStates(clamped);
+    }
+
+    if (!isDrumScrollingProgrammatically) {
+      clearTimeout(drumScrollTimeout);
+      drumScrollTimeout = setTimeout(() => {
+        hourDrumListEl.scrollTo({
+          top: selectedHour * DRUM_ITEM_HEIGHT,
+          behavior: "smooth"
+        });
+      }, 90);
+    }
+  });
+
+  hourDrumListEl.addEventListener("wheel", (e) => {
+    if (hasGuessed) return;
+    e.preventDefault();
+    const step = e.deltaY > 0 ? 1 : -1;
+    setHour(selectedHour + step, true);
+  }, { passive: false });
+
+  hourDrumListEl.addEventListener("pointerdown", (e) => {
+    if (hasGuessed) return;
+    isDrumDragging = true;
+    drumDragStartY = e.clientY;
+    drumDragStartScrollTop = hourDrumListEl.scrollTop;
+  });
+
+  hourDrumListEl.addEventListener("pointermove", (e) => {
+    if (!isDrumDragging || hasGuessed) return;
+    const dy = e.clientY - drumDragStartY;
+    hourDrumListEl.scrollTop = drumDragStartScrollTop - dy;
+  });
+
+  const endDrumDrag = () => {
+    if (!isDrumDragging) return;
+    isDrumDragging = false;
+    const rawIndex = Math.round(hourDrumListEl.scrollTop / DRUM_ITEM_HEIGHT);
+    setHour(rawIndex, true);
+  };
+
+  hourDrumListEl.addEventListener("pointerup", endDrumDrag);
+  hourDrumListEl.addEventListener("pointercancel", endDrumDrag);
+
+  hourDrumListEl.addEventListener("keydown", (e) => {
+    if (hasGuessed) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      setHour(selectedHour - 1, true);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      e.preventDefault();
+      setHour(selectedHour + 1, true);
+    }
+  });
+}
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
@@ -117,16 +269,81 @@ function calculateTimeScore(guessHour, targetHour) {
   return Math.max(0, MAX_TIME_POINTS - diff * HOUR_PENALTY_POINTS);
 }
 
-function clearRevealLayers() {
-  [guessMarker, targetMarker, graceCircle, connectorLine].forEach((layer) => {
-    if (layer) {
-      map.removeLayer(layer);
+function clearGuessPin() {
+  if (guessMarker) {
+    map.removeLayer(guessMarker);
+    guessMarker = null;
+  }
+}
+
+function clearResultLayers() {
+  [resultGuessMarker, resultTargetMarker, resultGraceCircle, resultConnectorLine].forEach(
+    (layer) => {
+      if (layer) {
+        resultMap.removeLayer(layer);
+      }
     }
-  });
-  guessMarker = null;
-  targetMarker = null;
-  graceCircle = null;
-  connectorLine = null;
+  );
+  resultGuessMarker = null;
+  resultTargetMarker = null;
+  resultGraceCircle = null;
+  resultConnectorLine = null;
+}
+
+function showGuessScreen() {
+  isGameOver = false;
+  if (resultScreenEl) resultScreenEl.hidden = true;
+  if (finalScreenEl) finalScreenEl.hidden = true;
+  if (guessScreenEl) guessScreenEl.hidden = false;
+  setTimeout(() => map.invalidateSize(), 60);
+}
+
+function showResultScreen() {
+  isGameOver = false;
+  if (guessScreenEl) guessScreenEl.hidden = true;
+  if (finalScreenEl) finalScreenEl.hidden = true;
+  if (resultScreenEl) resultScreenEl.hidden = false;
+  setTimeout(() => {
+    resultMap.invalidateSize();
+    if (resultConnectorLine) {
+      resultMap.fitBounds(resultConnectorLine.getBounds().pad(0.3));
+    }
+  }, 80);
+}
+
+function showFinalScreen() {
+  isGameOver = true;
+  if (guessScreenEl) guessScreenEl.hidden = true;
+  if (resultScreenEl) resultScreenEl.hidden = true;
+  if (finalScreenEl) finalScreenEl.hidden = false;
+
+  const count = roundHistory.length;
+  const maxPossible = count * (MAX_LOCATION_POINTS + MAX_TIME_POINTS);
+  const sumTime = roundHistory.reduce((acc, r) => acc + r.timeScore, 0);
+  const sumLoc = roundHistory.reduce((acc, r) => acc + r.locScore, 0);
+  const avgDist = count ? roundHistory.reduce((acc, r) => acc + r.distance, 0) / count : 0;
+  const avgHour = count ? roundHistory.reduce((acc, r) => acc + r.diffHours, 0) / count : 0;
+
+  finalTotalPtsEl.textContent = formatPoints(totalScore);
+  finalMaxPtsEl.textContent = `/ ${formatPoints(maxPossible)}`;
+  finalTimePtsEl.textContent = formatPoints(sumTime);
+  finalLocPtsEl.textContent = formatPoints(sumLoc);
+  finalAvgDistEl.textContent = formatDistanceText(avgDist);
+  finalAvgHourEl.textContent = `${avgHour.toFixed(1)} h`;
+
+  finalRoundsBodyEl.innerHTML = roundHistory
+    .map(
+      (r, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${r.walkLabel} (${r.photographer})</td>
+          <td>${r.actualFormatted} (guessed ${r.guessedFormatted})</td>
+          <td>${formatDistanceText(r.distance)}</td>
+          <td class="pts-col">+${formatPoints(r.roundScore)}</td>
+        </tr>
+      `
+    )
+    .join("");
 }
 
 function loadRound(index) {
@@ -140,35 +357,36 @@ function loadRound(index) {
   hasGuessed = false;
   pendingLatLng = null;
 
-  clearRevealLayers();
+  clearGuessPin();
+  clearResultLayers();
   resetPhotoViewport();
-  setHour(DEFAULT_GUESS_HOUR);
-  hourDialEl.disabled = false;
-  hourPrevBtn.disabled = false;
-  hourNextBtn.disabled = false;
+  setHour(DEFAULT_GUESS_HOUR, false);
+  setDrumDisabled(false);
 
+  showGuessScreen();
   map.setView(STOCKHOLM_CENTER, 12);
-  setTimeout(() => map.invalidateSize(), 60);
 
-  const frameNumber = String(currentIndex + 1).padStart(2, "0");
   roundLabelEl.textContent = `${currentIndex + 1} / ${activePhotos.length}`;
-  frameCaptionEl.textContent = `Frame ${frameNumber} · Pin spot & dial hour · Enter to guess`;
 
-  photoImgEl.src = normalizeImagePath(photo.image);
+  const imgPath = normalizeImagePath(photo.image);
+  photoImgEl.src = imgPath;
   photoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
-
-  photoFactsEl.hidden = true;
+  resultPhotoImgEl.src = imgPath;
+  resultPhotoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
 
   pinStateEl.textContent = "Click map to pin";
   pinStateEl.classList.remove("is-ready");
   statusTextEl.textContent =
-    "Pick an hour on the dial and place a pin on the map. Shortcut: Enter to confirm.";
+    "Pick an hour on the dial and place a pin on the map. Shortcuts: M expand map · Enter confirm.";
 
   guessBtn.disabled = true;
-  guessBtn.hidden = false;
-  nextBtn.hidden = true;
-  roundResultEl.hidden = true;
-  roundResultEl.innerHTML = "";
+}
+
+function restartGame() {
+  totalScore = 0;
+  roundHistory = [];
+  totalScoreEl.textContent = "0";
+  loadRound(0);
 }
 
 map.on("click", (e) => {
@@ -191,9 +409,7 @@ function submitGuess() {
   if (!pendingLatLng || hasGuessed) return;
   hasGuessed = true;
 
-  hourDialEl.disabled = true;
-  hourPrevBtn.disabled = true;
-  hourNextBtn.disabled = true;
+  setDrumDisabled(true);
 
   const photo = activePhotos[currentIndex];
   const distance = haversineMeters(
@@ -209,60 +425,73 @@ function submitGuess() {
   const roundScore = locScore + timeScore;
 
   totalScore += roundScore;
-  totalScoreEl.textContent = String(totalScore);
+  totalScoreEl.textContent = formatPoints(totalScore);
 
+  const actualFormatted = photo.timeLabel || formatHour(actualHour);
+  const guessedFormatted = formatHour(selectedHour);
+
+  roundHistory.push({
+    walkLabel: photo.walkLabel,
+    photographer: photo.photographer,
+    actualFormatted,
+    guessedFormatted,
+    distance,
+    diffHours,
+    locScore,
+    timeScore,
+    roundScore
+  });
+
+  resultCreditEl.textContent = `Photo by ${photo.photographer}`;
+  resultWalkTitleEl.textContent = photo.walkLabel;
+  resultActualTimeEl.textContent = actualFormatted;
+  resultTimeDiffEl.textContent =
+    diffHours === 0
+      ? `Exact hour (guessed ${guessedFormatted})`
+      : `You were ${diffHours} ${diffHours === 1 ? "hour" : "hours"} off (guessed ${guessedFormatted})`;
+
+  resultDistanceCaptionEl.textContent = `Your guess was ${formatDistanceText(distance)} from the exact spot`;
+
+  resultTimePtsEl.textContent = formatPoints(timeScore);
+  resultLocPtsEl.textContent = formatPoints(locScore);
+  resultTotalPtsEl.textContent = formatPoints(roundScore);
+
+  nextBtn.textContent = currentIndex < activePhotos.length - 1 ? "Next Round" : "See Final Score";
+
+  clearResultLayers();
   const targetLatLng = L.latLng(photo.lat, photo.lng);
-  targetMarker = L.circleMarker(targetLatLng, {
+
+  resultGuessMarker = L.circleMarker(pendingLatLng, {
+    radius: 7,
+    color: "#0E0E0E",
+    fillColor: "#0E0E0E",
+    fillOpacity: 1,
+    weight: 2
+  }).addTo(resultMap);
+
+  resultTargetMarker = L.circleMarker(targetLatLng, {
     radius: 8,
     color: "#0E0E0E",
     fillColor: "#6E3B1C",
-    fillOpacity: 0.92
-  }).addTo(map);
+    fillOpacity: 0.95,
+    weight: 2
+  }).addTo(resultMap);
 
-  graceCircle = L.circle(targetLatLng, {
+  resultGraceCircle = L.circle(targetLatLng, {
     radius: GRACE_RADIUS_METERS,
     color: "#6E3B1C",
     fillColor: "#6E3B1C",
     fillOpacity: 0.2,
     weight: 2
-  }).addTo(map);
+  }).addTo(resultMap);
 
-  connectorLine = L.polyline([pendingLatLng, targetLatLng], {
+  resultConnectorLine = L.polyline([pendingLatLng, targetLatLng], {
     color: "#0E0E0E",
     weight: 2,
     dashArray: "5, 6"
-  }).addTo(map);
+  }).addTo(resultMap);
 
-  setTimeout(() => {
-    map.fitBounds(connectorLine.getBounds().pad(0.28));
-  }, 100);
-
-  const actualFormatted = photo.timeLabel || formatHour(actualHour);
-
-  factPhotographerEl.textContent = photo.photographer;
-  factWalkEl.textContent = photo.walkLabel;
-  factTimeEl.textContent = `${actualFormatted} (you guessed ${formatHour(selectedHour)})`;
-  factCoordsEl.textContent = `${photo.lat.toFixed(6)}, ${photo.lng.toFixed(6)}`;
-  photoFactsEl.hidden = false;
-
-  roundResultEl.hidden = false;
-  roundResultEl.innerHTML = `
-    <div class="score-row">
-      <span class="score-pts">+${roundScore} PTS</span>
-      <span class="score-dist">${Math.round(distance)} M · ${actualFormatted}</span>
-    </div>
-    <p class="score-breakdown">
-      Place: +${locScore} pts · Time: +${timeScore} pts (${diffHours === 0 ? "exact hour" : `${diffHours}h off`})
-    </p>
-    <p class="reveal-photographer">Photo by ${photo.photographer}</p>
-    <p class="reveal-volume">${photo.walkLabel}</p>
-  `;
-
-  pinStateEl.textContent = `${Math.round(distance)} m · ${actualFormatted}`;
-  guessBtn.hidden = true;
-  nextBtn.textContent = "Next Photo";
-  nextBtn.hidden = false;
-  statusTextEl.textContent = `Actual time: ${actualFormatted}. Click Next Photo or press Enter for the next photo.`;
+  showResultScreen();
 }
 
 function advanceRound() {
@@ -270,34 +499,39 @@ function advanceRound() {
   if (currentIndex < activePhotos.length - 1) {
     loadRound(currentIndex + 1);
   } else {
-    loadRound(0);
+    showFinalScreen();
   }
 }
 
 guessBtn.addEventListener("click", submitGuess);
 nextBtn.addEventListener("click", advanceRound);
+if (playAgainBtn) {
+  playAgainBtn.addEventListener("click", restartGame);
+}
 
 document.addEventListener("keydown", (e) => {
   if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
     return;
   }
-  if (e.key === "Enter") {
-    if (!hasGuessed && pendingLatLng) {
+  if (isGameOver) {
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      submitGuess();
-    } else if (hasGuessed) {
-      e.preventDefault();
-      advanceRound();
+      restartGame();
     }
+    return;
+  }
+  if (!hasGuessed && pendingLatLng && e.key === "Enter") {
+    e.preventDefault();
+    submitGuess();
+  } else if (hasGuessed && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    advanceRound();
   }
 });
 
 async function initGame() {
   activePhotos = await loadPhotowalkPhotos("data/photos.csv");
-  currentIndex = 0;
-  totalScore = 0;
-  totalScoreEl.textContent = "0";
-  loadRound(0);
+  restartGame();
 }
 
 initGame();
@@ -313,7 +547,7 @@ const zoomReadoutEl = document.getElementById("photo-zoom-readout");
 
 const MIN_PHOTO_ZOOM = 1;
 const MAX_PHOTO_ZOOM = 6;
-const ZOOM_STEP = 1.25;
+const ZOOM_STEP = 1.22;
 
 let photoScale = 1;
 let photoTranslateX = 0;
@@ -333,29 +567,52 @@ let pinchStartMidClient = null;
 let pinchStartTranslate = { x: 0, y: 0 };
 
 function clampPhotoPan(tx, ty, scale) {
-  if (!photoStageEl) return { x: tx, y: ty };
-  const stageRect = photoStageEl.getBoundingClientRect();
-  if (!stageRect.width || !stageRect.height) return { x: tx, y: ty };
+  if (!photoStageEl || scale <= 1.0001) {
+    return { x: 0, y: 0 };
+  }
 
-  // Allow generous movement around when zoomed in, while keeping image anchored inside stage
-  const scaledW = stageRect.width * scale;
-  const scaledH = stageRect.height * scale;
+  const stageWidth = photoStageEl.clientWidth;
+  const stageHeight = photoImgEl ? photoImgEl.clientHeight : photoStageEl.clientHeight;
+  if (!stageWidth || !stageHeight) {
+    return { x: 0, y: 0 };
+  }
 
-  const maxPanX = Math.max(stageRect.width * 0.45, Math.abs(scaledW - stageRect.width) * 0.65);
-  const maxPanY = Math.max(stageRect.height * 0.45, Math.abs(scaledH - stageRect.height) * 0.65);
+  // Scaled image dimensions relative to unzoomed stage bounds
+  const scaledWidth = stageWidth * scale;
+  const scaledHeight = stageHeight * scale;
 
-  const clampedX = Math.max(-maxPanX, Math.min(maxPanX, tx));
-  const clampedY = Math.max(-maxPanY, Math.min(maxPanY, ty));
-  return { x: clampedX, y: clampedY };
+  // Left edge of scaled image must be <= 0 and right edge >= stageWidth
+  const minX = Math.min(0, stageWidth - scaledWidth);
+  const maxX = 0;
+
+  // Top edge of scaled image must be <= 0 and bottom edge >= stageHeight
+  const minY = Math.min(0, stageHeight - scaledHeight);
+  const maxY = 0;
+
+  return {
+    x: Math.max(minX, Math.min(maxX, tx)),
+    y: Math.max(minY, Math.min(maxY, ty))
+  };
 }
 
 function applyPhotoTransform() {
   if (!photoCanvasEl) return;
-  const clamped = clampPhotoPan(photoTranslateX, photoTranslateY, photoScale);
-  photoTranslateX = clamped.x;
-  photoTranslateY = clamped.y;
+
+  if (photoScale <= 1.0001) {
+    photoScale = 1;
+    photoTranslateX = 0;
+    photoTranslateY = 0;
+  } else {
+    const clamped = clampPhotoPan(photoTranslateX, photoTranslateY, photoScale);
+    photoTranslateX = clamped.x;
+    photoTranslateY = clamped.y;
+  }
 
   photoCanvasEl.style.transform = `translate3d(${photoTranslateX}px, ${photoTranslateY}px, 0) scale(${photoScale})`;
+
+  if (photoStageEl) {
+    photoStageEl.classList.toggle("is-zoomed", photoScale > 1.0001);
+  }
   if (zoomReadoutEl) {
     zoomReadoutEl.textContent = `${Math.round(photoScale * 100)}%`;
   }
@@ -368,8 +625,10 @@ function resetPhotoViewport() {
   isPointerDown = false;
   didDragMove = false;
   pinchStartDistance = null;
+  pinchStartMidClient = null;
   if (photoStageEl) {
     photoStageEl.classList.remove("is-panning");
+    photoStageEl.classList.remove("is-zoomed");
   }
   applyPhotoTransform();
 }
@@ -377,7 +636,11 @@ function resetPhotoViewport() {
 function zoomPhotoAtClientPoint(targetScale, clientX, clientY) {
   if (!photoStageEl) return;
   const clampedScale = Math.max(MIN_PHOTO_ZOOM, Math.min(MAX_PHOTO_ZOOM, targetScale));
-  if (Math.abs(clampedScale - photoScale) < 0.0001) return;
+
+  if (clampedScale <= 1.0001) {
+    resetPhotoViewport();
+    return;
+  }
 
   const rect = photoStageEl.getBoundingClientRect();
   const focusX = clientX != null ? clientX - rect.left : rect.width / 2;
@@ -387,11 +650,6 @@ function zoomPhotoAtClientPoint(targetScale, clientX, clientY) {
   photoTranslateX = focusX - (focusX - photoTranslateX) * scaleRatio;
   photoTranslateY = focusY - (focusY - photoTranslateY) * scaleRatio;
   photoScale = clampedScale;
-
-  if (Math.abs(photoScale - 1) < 0.01 && clientX == null) {
-    photoTranslateX = 0;
-    photoTranslateY = 0;
-  }
 
   applyPhotoTransform();
 }
@@ -407,21 +665,30 @@ function getTouchMidpoint(p1, p2) {
   };
 }
 
-if (photoStageEl) {
-  // Wheel zoom centered on cursor while letting user pan freely at any time
-  photoStageEl.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
-      zoomPhotoAtClientPoint(photoScale * factor, e.clientX, e.clientY);
-    },
-    { passive: false }
-  );
+function handleWheelZoom(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const delta = e.deltaY;
+  if (!delta) return;
+  const factor = delta < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+  zoomPhotoAtClientPoint(photoScale * factor, e.clientX, e.clientY);
+}
 
-  // Pointer drag pan (works at 100% and any zoom level, including while zooming)
+if (photoStageEl) {
+  photoStageEl.addEventListener("wheel", handleWheelZoom, { passive: false });
+}
+if (photoImgEl) {
+  photoImgEl.addEventListener("wheel", handleWheelZoom, { passive: false });
+  photoImgEl.addEventListener("load", () => {
+    resetPhotoViewport();
+  });
+}
+
+if (photoStageEl) {
   photoStageEl.addEventListener("pointerdown", (e) => {
     if (e.target && e.target.closest(".photo-zoom-hud")) return;
+    if (photoScale <= 1.0001) return;
+
     activeTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
 
     if (activeTouchPointers.size === 2) {
@@ -453,7 +720,6 @@ if (photoStageEl) {
       activeTouchPointers.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
     }
 
-    // Two-finger pinch zoom + simultaneous two-finger pan
     if (activeTouchPointers.size === 2 && pinchStartDistance && pinchStartMidClient) {
       const pts = Array.from(activeTouchPointers.values());
       const currentDist = Math.max(1, getTouchDistance(pts[0], pts[1]));
@@ -481,7 +747,7 @@ if (photoStageEl) {
       return;
     }
 
-    if (!isPointerDown) return;
+    if (!isPointerDown || photoScale <= 1.0001) return;
     const dx = e.clientX - dragStartX;
     const dy = e.clientY - dragStartY;
     if (Math.hypot(dx, dy) > 3) {
@@ -515,13 +781,12 @@ if (photoStageEl) {
   photoStageEl.addEventListener("pointerup", handlePointerEnd);
   photoStageEl.addEventListener("pointercancel", handlePointerEnd);
 
-  // Double-click toggles quick zoom in / reset
   photoStageEl.addEventListener("dblclick", (e) => {
     if (e.target && e.target.closest(".photo-zoom-hud")) return;
     if (photoScale > 1.05) {
       resetPhotoViewport();
     } else {
-      zoomPhotoAtClientPoint(2.25, e.clientX, e.clientY);
+      zoomPhotoAtClientPoint(2.2, e.clientX, e.clientY);
     }
   });
 }
@@ -544,7 +809,6 @@ if (zoomResetBtn) {
   });
 }
 
-// Keyboard shortcuts for inspecting the photo (+ / - / 0)
 document.addEventListener("keydown", (e) => {
   if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
     return;
@@ -561,4 +825,46 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+window.addEventListener("resize", () => {
+  applyPhotoTransform();
+});
+
 resetPhotoViewport();
+
+
+// --- Player-Controlled Map Expand / Shrink Toggle ---
+const workspaceEl = document.getElementById("workspace");
+const mapExpandBtn = document.getElementById("map-expand-btn");
+let isMapExpanded = false;
+
+function setMapExpanded(expanded) {
+  isMapExpanded = Boolean(expanded);
+  if (workspaceEl) {
+    workspaceEl.classList.toggle("is-map-expanded", isMapExpanded);
+  }
+  if (mapExpandBtn) {
+    mapExpandBtn.textContent = isMapExpanded ? "Shrink Map" : "Expand Map";
+    mapExpandBtn.setAttribute("aria-expanded", String(isMapExpanded));
+  }
+  // Recalculate Leaflet tiles cleanly during & after CSS grid transition
+  setTimeout(() => map.invalidateSize(), 60);
+  setTimeout(() => map.invalidateSize(), 230);
+}
+
+if (mapExpandBtn) {
+  mapExpandBtn.addEventListener("click", () => {
+    setMapExpanded(!isMapExpanded);
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
+    return;
+  }
+  if (e.key === "m" || e.key === "M") {
+    e.preventDefault();
+    setMapExpanded(!isMapExpanded);
+  }
+});
+
+setMapExpanded(false);
