@@ -31,51 +31,46 @@
   <main class="wrap game-page">
     <!-- Compact editorial header -->
     <section class="intro-head">
-      <p class="kicker">Stockholm Photo Walks · Location Guesser</p>
-      <h1>Where in Stockholm?</h1>
+      <p class="kicker">Stockholm Photo Walks · Location &amp; Time Guesser</p>
+      <h1>Where &amp; When in Stockholm?</h1>
       <p class="lede">
-        Inspect the frame, expand the map to place your pin, and lock in your guess. Within 20 meters scores 1,000 points (−20 pts per 20 m beyond).
+        Pin the exact spot on the map and dial in the hour of day. Location scores up to 1,000 pts (≤ 20 m = full points, −20 pts per 20 m beyond) and time scores up to 1,000 pts (exact hour = 1,000 pts, −100 pts per hour off).
       </p>
     </section>
 
-    <!-- Main workspace: Dominant Photo Stage + Interactive Expandable Map Dock -->
-    <div class="workspace" id="workspace">
+    <!-- Main workspace: Full Photo Stage + Always-Expanded Map & Time Dock -->
+    <div class="workspace map-expanded" id="workspace">
       <!-- Primary Photo Stage -->
       <section class="photo-col" aria-label="Photowalk photograph">
         <figure class="shot photo-frame" id="photo-frame">
           <img id="photo-img" src="" alt="Stockholm photowalk scene" />
           <figcaption class="shot-bar">
-            <span id="frame-caption">Frame 01 · Click map to place pin · Press Enter to guess</span>
-            <div class="shot-controls">
-              <button id="zoom-toggle" class="ghost-inline" type="button" title="Toggle Fit or Fill">
-                Fit / Fill
-              </button>
-            </div>
+            <span id="frame-caption">Frame 01 · Pin spot &amp; set hour · Enter to guess</span>
           </figcaption>
         </figure>
 
         <!-- Post-guess editorial ledger (hidden before guess so pre-guess stays distraction-free) -->
         <dl class="facts" id="photo-facts" hidden>
           <div>
+            <dt>Credit</dt>
+            <dd><strong class="credit-highlight" id="fact-photographer"></strong></dd>
+          </div>
+          <div>
             <dt>Walk</dt>
             <dd id="fact-walk"></dd>
           </div>
           <div>
-            <dt>Credit</dt>
-            <dd id="fact-photographer"></dd>
+            <dt>Time</dt>
+            <dd id="fact-time"></dd>
           </div>
           <div>
             <dt>Coords</dt>
             <dd><span class="coords" id="fact-coords"></span></dd>
           </div>
-          <div>
-            <dt>Note</dt>
-            <dd id="fact-note"></dd>
-          </div>
         </dl>
       </section>
 
-      <!-- Sticky / Expandable Map & Decision Dock -->
+      <!-- Sticky Expanded Map & Decision Dock -->
       <aside class="guess-col" id="guess-dock">
         <div class="rsvp guess-box">
           <div class="box-head">
@@ -83,19 +78,67 @@
               <h2>Stockholm Map</h2>
               <span class="avail" id="pin-state">Click map to pin</span>
             </div>
-            <button
-              id="expand-map-btn"
-              class="ghost-inline"
-              type="button"
-              aria-expanded="false"
-              title="Toggle large map view (M)"
-            >
-              Expand Map
-            </button>
           </div>
 
           <div class="map-frame">
             <div id="map" aria-label="Interactive map of Stockholm"></div>
+          </div>
+
+          <!-- TimeGuessr-style Fixed-Hour Dial -->
+          <div class="time-dial" aria-label="Guess time of day">
+            <div class="dial-top">
+              <label for="hour-dial" class="dial-label">Time of Day (Hour)</label>
+              <output id="hour-display" class="dial-readout" for="hour-dial">12:00</output>
+            </div>
+
+            <div class="dial-controls">
+              <button
+                id="hour-prev"
+                class="dial-step"
+                type="button"
+                aria-label="Earlier hour"
+                title="Earlier hour"
+              >
+                −1h
+              </button>
+
+              <input
+                id="hour-dial"
+                class="dial-slider"
+                type="range"
+                min="0"
+                max="23"
+                step="1"
+                value="12"
+                list="hour-ticks"
+              />
+
+              <button
+                id="hour-next"
+                class="dial-step"
+                type="button"
+                aria-label="Later hour"
+                title="Later hour"
+              >
+                +1h
+              </button>
+            </div>
+
+            <datalist id="hour-ticks">
+              <option value="0" label="00:00"></option>
+              <option value="6" label="06:00"></option>
+              <option value="12" label="12:00"></option>
+              <option value="18" label="18:00"></option>
+              <option value="23" label="23:00"></option>
+            </datalist>
+
+            <div class="dial-scale" aria-hidden="true">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>23:00</span>
+            </div>
           </div>
 
           <!-- Inline post-guess score badge -->
@@ -111,7 +154,7 @@
           </div>
 
           <p id="status-text" class="fine status-line">
-            Tip: Hover or expand the map for street-level precision. Shortcut: Enter to confirm, M to resize map.
+            Pick an hour on the dial and place a pin on the map. Shortcut: Enter to confirm.
           </p>
         </div>
       </aside>

@@ -2,33 +2,38 @@ const STOCKHOLM_CENTER = [59.3293, 18.0686];
 const GRACE_RADIUS_METERS = 20;
 const STEP_METERS = 20;
 const STEP_PENALTY_POINTS = 20;
-const MAX_ROUND_POINTS = 1000;
+const MAX_LOCATION_POINTS = 1000;
+
+const MAX_TIME_POINTS = 1000;
+const HOUR_PENALTY_POINTS = 100;
+const DEFAULT_GUESS_HOUR = 12;
 
 let currentIndex = 0;
 let totalScore = 0;
 let pendingLatLng = null;
+let selectedHour = DEFAULT_GUESS_HOUR;
 let hasGuessed = false;
-let isMapExpanded = false;
 
 let guessMarker = null;
 let targetMarker = null;
 let graceCircle = null;
 let connectorLine = null;
 
-const workspaceEl = document.getElementById("workspace");
 const roundLabelEl = document.getElementById("round-label");
 const totalScoreEl = document.getElementById("total-score");
-const photoFrameEl = document.getElementById("photo-frame");
 const photoImgEl = document.getElementById("photo-img");
 const frameCaptionEl = document.getElementById("frame-caption");
-const zoomToggleBtn = document.getElementById("zoom-toggle");
-const expandMapBtn = document.getElementById("expand-map-btn");
+
+const hourDialEl = document.getElementById("hour-dial");
+const hourDisplayEl = document.getElementById("hour-display");
+const hourPrevBtn = document.getElementById("hour-prev");
+const hourNextBtn = document.getElementById("hour-next");
 
 const photoFactsEl = document.getElementById("photo-facts");
-const factWalkEl = document.getElementById("fact-walk");
 const factPhotographerEl = document.getElementById("fact-photographer");
+const factWalkEl = document.getElementById("fact-walk");
+const factTimeEl = document.getElementById("fact-time");
 const factCoordsEl = document.getElementById("fact-coords");
-const factNoteEl = document.getElementById("fact-note");
 
 const pinStateEl = document.getElementById("pin-state");
 const statusTextEl = document.getElementById("status-text");
@@ -43,25 +48,31 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
-function setMapExpanded(expanded) {
-  isMapExpanded = expanded;
-  workspaceEl.classList.toggle("map-expanded", isMapExpanded);
-  expandMapBtn.setAttribute("aria-expanded", String(isMapExpanded));
-  expandMapBtn.textContent = isMapExpanded ? "Compact Map" : "Expand Map";
-  setTimeout(() => {
-    map.invalidateSize();
-    if (hasGuessed && connectorLine) {
-      map.fitBounds(connectorLine.getBounds().pad(0.25));
-    }
-  }, 240);
+function formatHour(hour) {
+  const normalized = ((Number(hour) % 24) + 24) % 24;
+  return `${String(normalized).padStart(2, "0")}:00`;
 }
 
-expandMapBtn.addEventListener("click", () => {
-  setMapExpanded(!isMapExpanded);
+function setHour(newHour) {
+  const clamped = Math.max(0, Math.min(23, Number(newHour)));
+  selectedHour = clamped;
+  hourDialEl.value = String(clamped);
+  hourDisplayEl.textContent = formatHour(clamped);
+}
+
+hourDialEl.addEventListener("input", (e) => {
+  if (hasGuessed) return;
+  setHour(e.target.value);
 });
 
-zoomToggleBtn.addEventListener("click", () => {
-  photoFrameEl.classList.toggle("is-cover");
+hourPrevBtn.addEventListener("click", () => {
+  if (hasGuessed) return;
+  setHour(selectedHour - 1);
+});
+
+hourNextBtn.addEventListener("click", () => {
+  if (hasGuessed) return;
+  setHour(selectedHour + 1);
 });
 
 /**
@@ -81,14 +92,28 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
 /**
  * 1000 pts within 20m; loses 20 pts for each 20m step beyond 20m; min 0.
  */
-function calculateScore(distanceMeters) {
+function calculateLocationScore(distanceMeters) {
   if (distanceMeters <= GRACE_RADIUS_METERS) {
-    return MAX_ROUND_POINTS;
+    return MAX_LOCATION_POINTS;
   }
   const extraMeters = distanceMeters - GRACE_RADIUS_METERS;
   const penaltySteps = Math.ceil(extraMeters / STEP_METERS);
-  const score = MAX_ROUND_POINTS - penaltySteps * STEP_PENALTY_POINTS;
+  const score = MAX_LOCATION_POINTS - penaltySteps * STEP_PENALTY_POINTS;
   return Math.max(0, score);
+}
+
+/**
+ * Shortest circular hour difference on a 24h clock (0..12h).
+ * 1000 pts for exact hour; loses 100 pts per hour off; min 0.
+ */
+function hourDiff(guessHour, targetHour) {
+  const diff = Math.abs(guessHour - targetHour);
+  return Math.min(diff, 24 - diff);
+}
+
+function calculateTimeScore(guessHour, targetHour) {
+  const diff = hourDiff(guessHour, targetHour);
+  return Math.max(0, MAX_TIME_POINTS - diff * HOUR_PENALTY_POINTS);
 }
 
 function clearRevealLayers() {
@@ -109,16 +134,20 @@ function loadRound(index) {
   pendingLatLng = null;
 
   clearRevealLayers();
-  setMapExpanded(false);
+  setHour(DEFAULT_GUESS_HOUR);
+  hourDialEl.disabled = false;
+  hourPrevBtn.disabled = false;
+  hourNextBtn.disabled = false;
+
   map.setView(STOCKHOLM_CENTER, 12);
   setTimeout(() => map.invalidateSize(), 60);
 
   const frameNumber = String(index + 1).padStart(2, "0");
   roundLabelEl.textContent = `${index + 1} / ${PHOTOWALK_PHOTOS.length}`;
-  frameCaptionEl.textContent = `Frame ${frameNumber} · Click map to place pin · Press Enter to guess`;
+  frameCaptionEl.textContent = `Frame ${frameNumber} · Pin spot & dial hour · Enter to guess`;
 
   photoImgEl.src = photo.image;
-  photoImgEl.alt = photo.title || "Stockholm photowalk photo";
+  photoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
 
   // Keep spoilers hidden until guess is made
   photoFactsEl.hidden = true;
@@ -126,7 +155,7 @@ function loadRound(index) {
   pinStateEl.textContent = "Click map to pin";
   pinStateEl.classList.remove("is-ready");
   statusTextEl.textContent =
-    "Tip: Expand the map for street-level precision. Shortcuts: Enter to confirm, M to resize map.";
+    "Pick an hour on the dial and place a pin on the map. Shortcut: Enter to confirm.";
 
   guessBtn.disabled = true;
   guessBtn.hidden = false;
@@ -148,12 +177,16 @@ map.on("click", (e) => {
   pinStateEl.textContent = `Pinned · ${pendingLatLng.lat.toFixed(4)}, ${pendingLatLng.lng.toFixed(4)}`;
   pinStateEl.classList.add("is-ready");
   guessBtn.disabled = false;
-  statusTextEl.textContent = "Pin ready. Click Make Guess or press Enter.";
+  statusTextEl.textContent = `Pin ready · Dial set to ${formatHour(selectedHour)}. Click Make Guess or press Enter.`;
 });
 
 function submitGuess() {
   if (!pendingLatLng || hasGuessed) return;
   hasGuessed = true;
+
+  hourDialEl.disabled = true;
+  hourPrevBtn.disabled = true;
+  hourNextBtn.disabled = true;
 
   const photo = PHOTOWALK_PHOTOS[currentIndex];
   const distance = haversineMeters(
@@ -162,7 +195,12 @@ function submitGuess() {
     photo.lat,
     photo.lng
   );
-  const roundScore = calculateScore(distance);
+  const locScore = calculateLocationScore(distance);
+  const actualHour = typeof photo.hour === "number" ? photo.hour : 12;
+  const diffHours = hourDiff(selectedHour, actualHour);
+  const timeScore = calculateTimeScore(selectedHour, actualHour);
+  const roundScore = locScore + timeScore;
+
   totalScore += roundScore;
   totalScoreEl.textContent = String(totalScore);
 
@@ -188,34 +226,38 @@ function submitGuess() {
     dashArray: "5, 6"
   }).addTo(map);
 
-  // Expand map slightly on reveal so the distance line and 20m circle are easy to inspect
-  setMapExpanded(true);
   setTimeout(() => {
     map.fitBounds(connectorLine.getBounds().pad(0.28));
-  }, 250);
+  }, 100);
 
-  // Reveal Adam's .facts metadata ledger
-  factWalkEl.textContent = photo.walkLabel;
+  const actualFormatted = photo.timeLabel || formatHour(actualHour);
+
+  // Reveal Adam's .facts metadata ledger: photographer highlighted first, walk volume after
   factPhotographerEl.textContent = photo.photographer;
+  factWalkEl.textContent = photo.walkLabel;
+  factTimeEl.textContent = `${actualFormatted} (you guessed ${formatHour(selectedHour)})`;
   factCoordsEl.textContent = `${photo.lat.toFixed(6)}, ${photo.lng.toFixed(6)}`;
-  factNoteEl.textContent = photo.clueNote;
   photoFactsEl.hidden = false;
 
   roundResultEl.hidden = false;
   roundResultEl.innerHTML = `
     <div class="score-row">
       <span class="score-pts">+${roundScore} PTS</span>
-      <span class="score-dist">${Math.round(distance)} M AWAY</span>
+      <span class="score-dist">${Math.round(distance)} M · ${actualFormatted}</span>
     </div>
-    <p class="reveal-title">${photo.title} — ${photo.walkLabel}</p>
+    <p class="score-breakdown">
+      Place: +${locScore} pts · Time: +${timeScore} pts (${diffHours === 0 ? "exact hour" : `${diffHours}h off`})
+    </p>
+    <p class="reveal-photographer">Photo by ${photo.photographer}</p>
+    <p class="reveal-volume">${photo.walkLabel}</p>
   `;
 
-  pinStateEl.textContent = `${Math.round(distance)} m from target`;
+  pinStateEl.textContent = `${Math.round(distance)} m · ${actualFormatted}`;
   guessBtn.hidden = true;
   const isLastRound = currentIndex >= PHOTOWALK_PHOTOS.length - 1;
   nextBtn.textContent = isLastRound ? "Play Again" : "Next Photo";
   nextBtn.hidden = false;
-  statusTextEl.textContent = "Rust ring marks the 20 m full-points radius. Press Enter to continue.";
+  statusTextEl.textContent = `Actual time: ${actualFormatted}. Press Enter to continue.`;
 }
 
 function advanceRound() {
@@ -234,7 +276,7 @@ function advanceRound() {
 guessBtn.addEventListener("click", submitGuess);
 nextBtn.addEventListener("click", advanceRound);
 
-// TimeGuessr-style keyboard shortcuts: Enter to guess/next, M to toggle map size
+// Keyboard shortcut: Enter to guess/next
 document.addEventListener("keydown", (e) => {
   if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
     return;
@@ -247,9 +289,6 @@ document.addEventListener("keydown", (e) => {
       e.preventDefault();
       advanceRound();
     }
-  } else if (e.key.toLowerCase() === "m") {
-    e.preventDefault();
-    setMapExpanded(!isMapExpanded);
   }
 });
 
