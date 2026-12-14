@@ -1,15 +1,44 @@
 const FALLBACK_PHOTOWALK_PHOTOS = [
   {
     id: "walk-16-01",
-    image: "assets/photos/e-hYPmClue2-s2qcu3aL3_a2.jpg",
+    image: "assets/photos/haralambo1.jpg",
     walkLabel: "Stockholm Photowalk Vol. 16",
     photographer: "Haralambos Amanatiadis",
     hour: 7,
     timeLabel: "07:00",
-    lat: 59.31298914336693,
-    lng: 18.073737268042056
+    lat: 59.31298914,
+    lng: 18.07373727
+  },
+  {
+    id: "walk-16-02",
+    image: "assets/photos/pietro1.jpg",
+    walkLabel: "Stockholm Photowalk Vol. 16",
+    photographer: "Pietro Amaral",
+    hour: 7,
+    timeLabel: "07:00",
+    lat: 59.30326376,
+    lng: 18.07923497
+  },
+  {
+    id: "walk-15-01",
+    image: "assets/photos/haralambo2.jpg",
+    walkLabel: "Stockholm Photowalk Vol. 16",
+    photographer: "Haralambos Amanatiadis",
+    hour: 7,
+    timeLabel: "07:00",
+    lat: 59.33158011,
+    lng: 18.08962928
   }
 ];
+
+function normalizeImagePath(rawPath) {
+  const cleaned = String(rawPath || "").trim().replace(/^["']|["']$/g, "");
+  if (!cleaned) return "assets/photos/haralambo1.jpg";
+  if (/^(https?:\/\/|\.\/|\/)/i.test(cleaned) || cleaned.startsWith("assets/")) {
+    return cleaned;
+  }
+  return `assets/photos/${cleaned}`;
+}
 
 function parseBooleanActive(val) {
   if (typeof val === "boolean") return val;
@@ -79,7 +108,7 @@ function parsePhotosCsv(csvText) {
     const formattedHour = `${String(validHour).padStart(2, "0")}:00`;
     records.push({
       id: row.id || `photo-${i}`,
-      image: row.image_path || row.image || "",
+      image: normalizeImagePath(row.image_path || row.image),
       walkLabel: row.walk_label || row.walklabel || "Stockholm Photo Walks",
       photographer: row.photographer || "Unknown Photographer",
       hour: validHour,
@@ -104,7 +133,7 @@ async function loadPhotowalkPhotos(csvUrl = "data/photos.csv") {
       return parsed;
     }
   } catch (err) {
-    console.warn("Could not load data/photos.csv via fetch; using fallback dataset.", err);
+    console.warn("Using fallback photos list:", err);
   }
   return FALLBACK_PHOTOWALK_PHOTOS;
 }

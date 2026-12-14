@@ -49,6 +49,16 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
+photoImgEl.addEventListener("error", () => {
+  const fallbackSrc = FALLBACK_PHOTOWALK_PHOTOS[0]?.image;
+  if (fallbackSrc && photoImgEl.getAttribute("src") !== fallbackSrc) {
+    photoImgEl.src = fallbackSrc;
+  } else {
+    statusTextEl.textContent =
+      `Image file not found at ${photoImgEl.getAttribute("src")}. Check assets/photos/.`;
+  }
+});
+
 function formatHour(hour) {
   const normalized = ((Number(hour) % 24) + 24) % 24;
   return `${String(normalized).padStart(2, "0")}:00`;
@@ -76,9 +86,6 @@ hourNextBtn.addEventListener("click", () => {
   setHour(selectedHour + 1);
 });
 
-/**
- * Great-circle distance between two lat/lng points in meters (Haversine).
- */
 function haversineMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -90,9 +97,6 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/**
- * 1000 pts within 20m; loses 20 pts for each 20m step beyond 20m; min 0.
- */
 function calculateLocationScore(distanceMeters) {
   if (distanceMeters <= GRACE_RADIUS_METERS) {
     return MAX_LOCATION_POINTS;
@@ -103,10 +107,6 @@ function calculateLocationScore(distanceMeters) {
   return Math.max(0, score);
 }
 
-/**
- * Shortest circular hour difference on a 24h clock (0..12h).
- * 1000 pts for exact hour; loses 100 pts per hour off; min 0.
- */
 function hourDiff(guessHour, targetHour) {
   const diff = Math.abs(guessHour - targetHour);
   return Math.min(diff, 24 - diff);
@@ -130,7 +130,13 @@ function clearRevealLayers() {
 }
 
 function loadRound(index) {
-  const photo = activePhotos[index];
+  if (!Array.isArray(activePhotos) || activePhotos.length === 0) {
+    activePhotos = [...FALLBACK_PHOTOWALK_PHOTOS];
+  }
+  const safeIndex = ((index % activePhotos.length) + activePhotos.length) % activePhotos.length;
+  currentIndex = safeIndex;
+
+  const photo = activePhotos[currentIndex];
   hasGuessed = false;
   pendingLatLng = null;
 
@@ -143,14 +149,13 @@ function loadRound(index) {
   map.setView(STOCKHOLM_CENTER, 12);
   setTimeout(() => map.invalidateSize(), 60);
 
-  const frameNumber = String(index + 1).padStart(2, "0");
-  roundLabelEl.textContent = `${index + 1} / ${activePhotos.length}`;
+  const frameNumber = String(currentIndex + 1).padStart(2, "0");
+  roundLabelEl.textContent = `${currentIndex + 1} / ${activePhotos.length}`;
   frameCaptionEl.textContent = `Frame ${frameNumber} · Pin spot & dial hour · Enter to guess`;
 
-  photoImgEl.src = photo.image;
+  photoImgEl.src = normalizeImagePath(photo.image);
   photoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
 
-  // Keep spoilers hidden until guess is made
   photoFactsEl.hidden = true;
 
   pinStateEl.textContent = "Click map to pin";
@@ -233,7 +238,6 @@ function submitGuess() {
 
   const actualFormatted = photo.timeLabel || formatHour(actualHour);
 
-  // Reveal Adam's .facts metadata ledger: photographer highlighted first, walk volume after
   factPhotographerEl.textContent = photo.photographer;
   factWalkEl.textContent = photo.walkLabel;
   factTimeEl.textContent = `${actualFormatted} (you guessed ${formatHour(selectedHour)})`;
@@ -255,37 +259,23 @@ function submitGuess() {
 
   pinStateEl.textContent = `${Math.round(distance)} m · ${actualFormatted}`;
   guessBtn.hidden = true;
-  const isLastRound = currentIndex >= activePhotos.length - 1;
-  nextBtn.textContent = isLastRound ? "Play Again" : "Next Photo";
+  nextBtn.textContent = "Next Photo";
   nextBtn.hidden = false;
-  statusTextEl.textContent = `Actual time: ${actualFormatted}. Press Enter to continue.`;
+  statusTextEl.textContent = `Actual time: ${actualFormatted}. Click Next Photo or press Enter for the next photo.`;
 }
 
 function advanceRound() {
   if (!hasGuessed) return;
   if (currentIndex < activePhotos.length - 1) {
-    currentIndex += 1;
-    loadRound(currentIndex);
+    loadRound(currentIndex + 1);
   } else {
-    currentIndex = 0;
-    totalScore = 0;
-    totalScoreEl.textContent = "0";
-    async function initGame() {
-  activePhotos = await loadPhotowalkPhotos("data/photos.csv");
-  currentIndex = 0;
-  totalScore = 0;
-  totalScoreEl.textContent = "0";
-  loadRound(0);
-}
-
-initGame();
+    loadRound(0);
   }
 }
 
 guessBtn.addEventListener("click", submitGuess);
 nextBtn.addEventListener("click", advanceRound);
 
-// Keyboard shortcut: Enter to guess/next
 document.addEventListener("keydown", (e) => {
   if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
     return;
