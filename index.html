@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stockholm Photowalk Guesser</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Stockholm Photowalk Guesser</h1>
+    <div class="stats">
+      <span>Round: <strong id="round-label">1 / 1</strong></span>
+      <span>Total Score: <strong id="total-score">0</strong></span>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <section class="photo-panel">
+      <div class="photo-frame">
+        <img id="photo-img" src="" alt="Stockholm photowalk scene" />
+      </div>
+      <p id="status-text" class="status-text">
+        Click on the Stockholm map to place your guess pin.
+      </p>
+      <div class="actions">
+        <button id="guess-btn" type="button" disabled>Lock In Guess</button>
+        <button id="next-btn" type="button" hidden>Next Photo</button>
+      </div>
+      <div id="round-result" class="round-result" hidden></div>
+    </section>
+
+    <section class="map-panel">
+      <div id="map" aria-label="Interactive map of Stockholm"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
