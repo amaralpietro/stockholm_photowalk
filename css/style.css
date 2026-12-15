@@ -81,8 +81,8 @@ img {
 
 @media (max-width: 920px) {
   .corner-hud {
-    top: auto;
-    bottom: 12px;
+    top: 56px;
+    bottom: auto;
     right: 0;
     padding: 6px 14px 6px 18px;
     gap: 14px;
@@ -208,15 +208,15 @@ h2 {
 /* Default Workspace: Large Photo Stage + Compact Right Dock */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: clamp(16px, 2.2vw, 28px);
   align-items: start;
-  transition: grid-template-columns 0.2s ease;
+  transition: grid-template-columns 0.22s ease;
 }
 
-/* Expanded Map Mode: TimeGuessr-like balanced dock width so photo stays prominent */
+/* Expanded Map Mode: Shrink photo column & fill remaining space with expanded map dock */
 .workspace.is-map-expanded {
-  grid-template-columns: minmax(0, 1fr) clamp(390px, 34vw, 470px);
+  grid-template-columns: minmax(250px, 34vw) minmax(0, 1fr);
 }
 
 /* Left Column: Large Dominant Photo Stage */
@@ -272,10 +272,11 @@ h2 {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: 78vh;
+  max-height: min(74vh, 680px);
   object-fit: contain;
   pointer-events: none;
   -webkit-user-drag: none;
+  transition: max-height 0.22s ease;
 }
 
 /* Vertical photo mode: fixed bounded height so the credit bar below never overlaps */
@@ -497,21 +498,58 @@ aside {
   margin: 0 0 12px;
 }
 
-/* Compact map height by default; taller when expanded */
+/* Compact map height by default; tall vertical map when expanded */
 #map {
   width: 100%;
-  height: 280px;
-  transition: height 0.2s ease;
+  height: 220px;
+  transition: height 0.22s ease;
 }
 
 @media (min-width: 921px) {
+  /* Shrink photo stage & fill its track cleanly when map is expanded */
+  .workspace.is-map-expanded .photo-frame,
+  .workspace.is-map-expanded .photo-frame.is-vertical {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .workspace.is-map-expanded .photo-stage,
+  .workspace.is-map-expanded .photo-frame.is-vertical .photo-stage {
+    width: 100%;
+    max-width: 100%;
+    height: min(58vh, 520px);
+    max-height: min(58vh, 520px);
+    transition: height 0.22s ease, max-height 0.22s ease;
+  }
+
+  .workspace.is-map-expanded .photo-canvas {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .workspace.is-map-expanded .photo-canvas img,
+  .workspace.is-map-expanded .photo-frame.is-vertical .photo-canvas img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: max-height 0.22s ease;
+  }
+
   .workspace.is-map-expanded .guess-col {
     position: sticky;
     top: 12px;
   }
 
   .workspace.is-map-expanded .guess-box {
-    max-height: calc(100vh - 28px);
+    height: calc(100vh - 36px);
+    min-height: 520px;
+    max-height: calc(100vh - 36px);
     display: flex;
     flex-direction: column;
     padding: 12px;
@@ -524,7 +562,7 @@ aside {
 
   .workspace.is-map-expanded .map-frame {
     flex: 1 1 auto;
-    min-height: 210px;
+    min-height: 260px;
     margin-bottom: 10px;
     display: flex;
     flex-direction: column;
@@ -532,22 +570,22 @@ aside {
 
   .workspace.is-map-expanded #map {
     height: 100%;
-    min-height: 210px;
+    min-height: 260px;
     flex: 1 1 auto;
   }
 
   .workspace.is-map-expanded .alarm-hour-picker {
     flex-shrink: 0;
-    padding: 8px 10px 10px;
-    margin-bottom: 10px;
+    padding: 7px 10px 9px;
+    margin-bottom: 8px;
   }
 
   .workspace.is-map-expanded .alarm-drum-shell {
-    height: 108px;
+    height: 96px;
   }
 
   .workspace.is-map-expanded .alarm-drum-list {
-    padding: 34px 0;
+    padding: 28px 0;
   }
 
   .workspace.is-map-expanded .btn-stack {
@@ -560,9 +598,9 @@ aside {
 
   .workspace.is-map-expanded .status-line {
     flex-shrink: 0;
-    margin-top: 8px;
+    margin-top: 6px;
     font-size: 11px;
-    line-height: 1.3;
+    line-height: 1.25;
   }
 }
 

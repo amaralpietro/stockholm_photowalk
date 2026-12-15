@@ -1,5 +1,69 @@
 const STOCKHOLM_CENTER = [59.3293, 18.0686];
 let activePhotos = [...FALLBACK_PHOTOWALK_PHOTOS];
+let roundQueue = [];
+
+function normalizePhotographerKey(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function shuffleInPlace(items) {
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+/**
+ * Builds a single-session round sequence where:
+ * 1) Each photo appears at most once in the session.
+ * 2) No two consecutive photos share the same photographer (when a valid ordering exists).
+ */
+function buildSessionRoundQueue(photos) {
+  if (!Array.isArray(photos) || photos.length === 0) return [];
+  if (photos.length === 1) return [photos[0]];
+
+  const pool = shuffleInPlace([...photos]);
+
+  function backtrack(chosen, remaining) {
+    if (remaining.length === 0) return chosen;
+
+    const prevKey =
+      chosen.length > 0 ? normalizePhotographerKey(chosen[chosen.length - 1].photographer) : null;
+
+    const validIndices = [];
+    for (let i = 0; i < remaining.length; i += 1) {
+      const candidateKey = normalizePhotographerKey(remaining[i].photographer);
+      if (prevKey === null || candidateKey !== prevKey) {
+        validIndices.push(i);
+      }
+    }
+
+    shuffleInPlace(validIndices);
+
+    for (const idx of validIndices) {
+      const nextItem = remaining[idx];
+      const nextRemaining = remaining.slice(0, idx).concat(remaining.slice(idx + 1));
+      const result = backtrack(chosen.concat(nextItem), nextRemaining);
+      if (result) return result;
+    }
+
+    return null;
+  }
+
+  const strictSequence = backtrack([], pool);
+  return strictSequence || pool;
+}
+
+function getSessionPhotos() {
+  if (!Array.isArray(roundQueue) || roundQueue.length === 0) {
+    roundQueue = buildSessionRoundQueue(activePhotos);
+  }
+  return roundQueue;
+}
 const GRACE_RADIUS_METERS = 20;
 const STEP_METERS = 20;
 const STEP_PENALTY_POINTS = 20;
@@ -512,13 +576,12 @@ function showFinalScreen() {
 }
 
 function loadRound(index) {
-  if (!Array.isArray(activePhotos) || activePhotos.length === 0) {
-    activePhotos = [...FALLBACK_PHOTOWALK_PHOTOS];
-  }
-  const safeIndex = ((index % activePhotos.length) + activePhotos.length) % activePhotos.length;
+  const sessionPhotos = getSessionPhotos();
+  if (sessionPhotos.length === 0) return;
+  const safeIndex = ((index % sessionPhotos.length) + sessionPhotos.length) % sessionPhotos.length;
   currentIndex = safeIndex;
 
-  const photo = activePhotos[currentIndex];
+  const photo = sessionPhotos[currentIndex];
   hasGuessed = false;
   pendingLatLng = null;
 
@@ -531,7 +594,7 @@ function loadRound(index) {
   showGuessScreen();
   map.setView(STOCKHOLM_CENTER, 12);
 
-  roundLabelEl.textContent = `${currentIndex + 1} / ${activePhotos.length}`;
+  roundLabelEl.textContent = `${currentIndex + 1} / ${sessionPhotos.length}`;
 
   const imgPath = normalizeImagePath(photo.image);
   if (photoPhotographerEl) {
@@ -568,6 +631,7 @@ function loadRound(index) {
 function restartGame() {
   totalScore = 0;
   roundHistory = [];
+  roundQueue = buildSessionRoundQueue(activePhotos);
   totalScoreEl.textContent = "0";
   if (typeof setMapExpanded === "function") {
     setMapExpanded(false);
@@ -598,7 +662,7 @@ function submitGuess() {
 
   setDrumDisabled(true);
 
-  const photo = activePhotos[currentIndex];
+  const photo = getSessionPhotos()[currentIndex];
   const distance = haversineMeters(
     pendingLatLng.lat,
     pendingLatLng.lng,
@@ -655,7 +719,7 @@ function submitGuess() {
   resultLocPtsEl.textContent = formatPoints(locScore);
   resultTotalPtsEl.textContent = formatPoints(roundScore);
 
-  nextBtn.textContent = currentIndex < activePhotos.length - 1 ? "Next Round" : "See Final Score";
+  nextBtn.textContent = currentIndex < getSessionPhotos().length - 1 ? "Next Round" : "See Final Score";
 
   clearResultLayers();
   const targetLatLng = L.latLng(photo.lat, photo.lng);
@@ -695,7 +759,7 @@ function submitGuess() {
 
 function advanceRound() {
   if (!hasGuessed) return;
-  if (currentIndex < activePhotos.length - 1) {
+  if (currentIndex < getSessionPhotos().length - 1) {
     loadRound(currentIndex + 1);
   } else {
     showFinalScreen();
@@ -750,6 +814,7 @@ document.addEventListener("keydown", (e) => {
 
 async function initGame() {
   activePhotos = await loadPhotowalkPhotos("data/photos.csv");
+  roundQueue = buildSessionRoundQueue(activePhotos);
   restartGame();
 }
 
@@ -1072,6 +1137,9 @@ if (zoomResetBtn) {
 
 window.addEventListener("resize", () => {
   applyPhotoTransform();
+  if (typeof map !== "undefined" && map && typeof map.invalidateSize === "function") {
+    map.invalidateSize();
+  }
 });
 
 resetPhotoViewport();
@@ -1102,23 +1170,19 @@ function setMapExpanded(expanded) {
     mapExpandBtn.textContent = isMapExpanded ? "Shrink Map" : "Expand Map";
     mapExpandBtn.setAttribute("aria-expanded", String(isMapExpanded));
   }
-  // Recalculate Leaflet tiles cleanly during & after CSS grid / flex transition
+  // Recalculate Leaflet tiles & photo pan bounds cleanly during & after CSS transition
   mapResizeTimerA = setTimeout(() => {
     map.invalidateSize();
     syncMobileMiniMap();
-    if (!isMapExpanded && window.innerWidth <= 920) {
-      syncGuessPhotoOrientation();
-      applyPhotoTransform();
-    }
+    syncGuessPhotoOrientation();
+    applyPhotoTransform();
   }, 60);
   mapResizeTimerB = setTimeout(() => {
     map.invalidateSize();
     syncMobileMiniMap();
-    if (!isMapExpanded && window.innerWidth <= 920) {
-      syncGuessPhotoOrientation();
-      applyPhotoTransform();
-    }
-  }, 240);
+    syncGuessPhotoOrientation();
+    applyPhotoTransform();
+  }, 250);
 }
 
 if (mapExpandBtn) {
