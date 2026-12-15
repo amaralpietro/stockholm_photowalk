@@ -967,12 +967,21 @@ function getTouchMidpoint(p1, p2) {
   };
 }
 
+const TRACKPAD_WHEEL_SENSITIVITY = 0.0014;
+const MAX_WHEEL_DELTA = 140;
+
 function handleWheelZoom(e) {
   e.preventDefault();
   e.stopPropagation();
-  const delta = e.deltaY;
-  if (!delta) return;
-  const factor = delta < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+  const rawDelta = e.deltaY;
+  if (!rawDelta) return;
+
+  // Normalize deltaMode (0 = pixels / trackpad, 1 = lines, 2 = pages) and clamp spikes
+  const unitScale = e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? 320 : 1;
+  const clampedDelta = Math.max(-MAX_WHEEL_DELTA, Math.min(MAX_WHEEL_DELTA, rawDelta * unitScale));
+
+  // Smooth exponential scaling proportional to wheel/trackpad delta so trackpads feel gentle and controlled
+  const factor = Math.exp(-clampedDelta * TRACKPAD_WHEEL_SENSITIVITY);
   zoomPhotoAtClientPoint(photoScale * factor, e.clientX, e.clientY);
 }
 

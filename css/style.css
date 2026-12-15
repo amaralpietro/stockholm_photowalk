@@ -81,7 +81,7 @@ img {
 
 @media (max-width: 920px) {
   .corner-hud {
-    top: 56px;
+    top: 52px;
     bottom: auto;
     right: 0;
     padding: 6px 14px 6px 18px;
@@ -90,6 +90,16 @@ img {
 
   .corner-hud-value {
     font-size: 20px;
+  }
+
+  .game-page {
+    padding-top: 10px;
+    padding-bottom: 124px;
+  }
+
+  .intro-head {
+    padding-right: 132px;
+    margin-bottom: 12px;
   }
 }
 
@@ -547,9 +557,9 @@ aside {
   }
 
   .workspace.is-map-expanded .guess-box {
-    height: calc(100vh - 36px);
-    min-height: 520px;
-    max-height: calc(100vh - 36px);
+    height: auto;
+    min-height: 0;
+    max-height: none;
     display: flex;
     flex-direction: column;
     padding: 12px;
@@ -561,17 +571,17 @@ aside {
   }
 
   .workspace.is-map-expanded .map-frame {
-    flex: 1 1 auto;
-    min-height: 260px;
+    flex: 0 0 auto;
+    min-height: 360px;
     margin-bottom: 10px;
     display: flex;
     flex-direction: column;
   }
 
   .workspace.is-map-expanded #map {
-    height: 100%;
-    min-height: 260px;
-    flex: 1 1 auto;
+    height: 360px;
+    min-height: 360px;
+    flex: 0 0 auto;
   }
 
   .workspace.is-map-expanded .alarm-hour-picker {
@@ -581,63 +591,46 @@ aside {
   }
 
   .workspace.is-map-expanded .alarm-drum-shell {
-    height: 96px;
+    height: 112px;
   }
 
   .workspace.is-map-expanded .alarm-drum-list {
-    padding: 28px 0;
+    padding: 36px 0;
   }
 
   .workspace.is-map-expanded .btn-stack {
     flex-shrink: 0;
+    margin-top: 2px;
   }
 
   .workspace.is-map-expanded button#guess-btn {
-    padding: 11px 14px;
+    display: block;
+    width: 100%;
+    padding: 12px 16px;
   }
 
   .workspace.is-map-expanded .status-line {
     flex-shrink: 0;
-    margin-top: 6px;
+    margin-top: 8px;
     font-size: 11px;
-    line-height: 1.25;
+    line-height: 1.3;
   }
 }
 
-/* Apple Alarm-Style Hour-Only Picker with Coral Clock Display Look */
+/* Editorial Drum Picker Matching Cream / Paper / Ink / Accent Theme */
 .alarm-hour-picker {
-  padding: 10px 12px 12px;
+  padding: 10px 12px;
   margin: 0 0 12px;
-  background: #121212;
+  background: var(--cream);
   border: 1px solid var(--line);
-  color: #F2EEE3;
-}
-
-.alarm-hour-picker .dial-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 0 0 8px;
-}
-
-.alarm-hour-picker .dial-label {
-  font: 600 11px/1.2 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #F28B79;
-}
-
-.alarm-hour-picker .dial-fixed-mins {
-  font: 700 12px/1 var(--mono);
-  letter-spacing: 0.06em;
-  color: rgba(242, 238, 227, 0.65);
+  color: var(--ink);
 }
 
 .alarm-drum-shell {
   position: relative;
   height: 144px;
-  background: #0A0A0A;
-  border: 1px solid rgba(242, 238, 227, 0.22);
+  background: var(--paper);
+  border: 1px solid var(--line);
   overflow: hidden;
   touch-action: pan-y;
   display: flex;
@@ -652,9 +645,9 @@ aside {
   top: 50%;
   height: 40px;
   transform: translateY(-50%);
-  background: rgba(238, 107, 86, 0.16);
-  border-top: 1px solid rgba(242, 139, 121, 0.55);
-  border-bottom: 1px solid rgba(242, 139, 121, 0.55);
+  background: var(--cream);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   pointer-events: none;
   z-index: 2;
 }
@@ -663,7 +656,7 @@ aside {
   position: relative;
   z-index: 3;
   height: 100%;
-  width: 92px;
+  width: 96px;
   overflow-x: hidden;
   overflow-y: auto;
   touch-action: pan-y;
@@ -695,40 +688,27 @@ aside {
   align-items: center;
   justify-content: center;
   scroll-snap-align: center;
-  font-family: var(--sans);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  color: rgba(242, 139, 121, 0.34);
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: rgba(94, 90, 82, 0.42);
   transition: transform 0.12s ease, color 0.12s ease, opacity 0.12s ease;
   cursor: pointer;
 }
 
 .alarm-drum-item.is-near {
-  color: rgba(242, 139, 121, 0.62);
-  font-size: 23px;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .alarm-drum-item.is-selected {
-  color: #EE6B56;
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  transform: scale(1.04);
-  text-shadow: 0 0 14px rgba(238, 107, 86, 0.28);
-}
-
-.alarm-drum-colon {
-  position: relative;
-  z-index: 3;
-  font-family: var(--sans);
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: #EE6B56;
-  padding-left: 2px;
-  pointer-events: none;
-  user-select: none;
+  color: var(--accent);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transform: scale(1.03);
 }
 
 .alarm-drum-arrows {
@@ -749,19 +729,19 @@ aside {
   width: 28px;
   height: 26px;
   padding: 0;
-  background: #181818;
-  border: 1px solid rgba(242, 139, 121, 0.5);
-  color: #F28B79;
-  font-family: var(--sans);
+  background: var(--cream);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--mono);
   font-size: 11px;
   line-height: 1;
   cursor: pointer;
 }
 
 .alarm-arrow-btn:hover:not(:disabled) {
-  background: #EE6B56;
-  border-color: #EE6B56;
-  color: #121212;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--cream);
 }
 
 /* Inline Post-Guess Score Badge */
@@ -1165,31 +1145,102 @@ button.ghost:hover:not(:disabled) {
 }
 
 @media (max-width: 920px) {
+  .result-screen {
+    padding-top: 2px;
+    padding-bottom: 12px;
+  }
+
   .result-grid {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .result-left {
+    gap: 8px;
+  }
+
+  .result-walk-volume {
+    margin: 0 0 2px;
+    font-size: 11px;
+  }
+
+  .result-photographer-highlight {
+    font-size: 18px;
+    padding: 3px 8px;
+    margin: 0 0 4px;
+  }
+
+  .result-instagram-link {
+    margin: 0 0 4px;
+    font-size: 12px;
+  }
+
+  .result-actual-time {
+    padding: 4px 8px;
+    font-size: 15px;
+  }
+
+  .result-time-diff {
+    font-size: 14px;
   }
 
   #result-map {
-    height: 250px;
+    height: 175px;
+  }
+
+  .result-distance-caption {
+    font-size: 15px;
+  }
+
+  .result-right {
+    gap: 8px;
   }
 
   .result-photo-card:not(.is-vertical) img {
-    max-height: 46vh;
+    max-height: 22vh;
   }
 
   .result-photo-card.is-vertical {
-    height: 46vh;
-    max-height: 46vh;
+    height: 22vh;
+    max-height: 22vh;
+  }
+
+  .result-summary-bar {
+    padding: 8px 10px;
+    gap: 8px 12px;
+  }
+
+  .result-scores {
+    gap: 10px;
+  }
+
+  .score-tile-label {
+    font-size: 11px;
+  }
+
+  .score-tile-box {
+    padding: 6px 9px;
+  }
+
+  .score-tile-pts {
+    font-size: 17px;
   }
 
   .result-cta-wrap {
-    width: 100%;
-    margin-left: 0;
-    justify-content: space-between;
+    width: auto;
+    margin-left: auto;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .result-shortcut-hint {
+    display: none;
   }
 
   .result-next-btn {
-    min-width: 130px;
+    min-width: 112px;
+    padding: 10px 14px;
+    font-size: 13px;
   }
 }
 
@@ -1357,18 +1408,20 @@ button.ghost:hover:not(:disabled) {
 
 @media (max-width: 920px) {
   .mobile-minimap-card {
-    position: relative;
+    position: fixed;
+    right: 12px;
+    bottom: 18px;
     display: block;
-    width: 112px;
-    height: 112px;
-    margin: -68px 6px 12px auto;
+    width: 96px;
+    height: 96px;
+    margin: 0;
     padding: 0;
     border: 2px solid var(--ink);
     border-radius: 14px;
     overflow: hidden;
     background: var(--paper);
-    box-shadow: 0 8px 20px rgba(14, 14, 14, 0.22);
-    z-index: 25;
+    box-shadow: 0 8px 20px rgba(14, 14, 14, 0.26);
+    z-index: 850;
   }
 
   .mobile-minimap-canvas {
