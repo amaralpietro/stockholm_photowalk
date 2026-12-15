@@ -1106,10 +1106,18 @@ function setMapExpanded(expanded) {
   mapResizeTimerA = setTimeout(() => {
     map.invalidateSize();
     syncMobileMiniMap();
+    if (!isMapExpanded && window.innerWidth <= 920) {
+      syncGuessPhotoOrientation();
+      applyPhotoTransform();
+    }
   }, 60);
   mapResizeTimerB = setTimeout(() => {
     map.invalidateSize();
     syncMobileMiniMap();
+    if (!isMapExpanded && window.innerWidth <= 920) {
+      syncGuessPhotoOrientation();
+      applyPhotoTransform();
+    }
   }, 240);
 }
 
