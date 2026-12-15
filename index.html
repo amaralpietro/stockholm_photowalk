@@ -96,6 +96,17 @@
               <strong class="shot-credit-name" id="photo-photographer-name"></strong>
             </div>
           </figure>
+
+          <!-- TimeGuessr-style Mobile Mini-Map Card (opens full-screen map sheet on tap) -->
+          <button
+            id="mobile-minimap-btn"
+            class="mobile-minimap-card"
+            type="button"
+            aria-label="Open interactive Stockholm map to place your pin"
+          >
+            <div id="mobile-minimap" class="mobile-minimap-canvas" aria-hidden="true"></div>
+            <span class="mobile-minimap-badge" id="mobile-minimap-badge">Tap map to pin</span>
+          </button>
         </section>
 
         <!-- Sticky Compact-by-Default, Player-Expandable Map & Decision Dock -->
@@ -121,6 +132,15 @@
 
             <div class="map-frame">
               <div id="map" aria-label="Interactive map of Stockholm"></div>
+              <button
+                id="mobile-map-photo-pip"
+                class="mobile-map-photo-pip"
+                type="button"
+                aria-label="Close map and return to photo"
+                title="Close map"
+              >
+                <img id="mobile-map-photo-img" src="" alt="Current photowalk photo" />
+              </button>
             </div>
 
             <!-- Apple Alarm-Style Hour-Only Picker (Coral Display Aesthetic) -->
@@ -186,6 +206,14 @@
           <div class="result-meta">
             <div class="result-walk-volume" id="result-walk-title"></div>
             <h2 class="result-photographer-highlight" id="result-credit"></h2>
+            <a
+              id="result-instagram"
+              class="result-instagram-link"
+              href=""
+              target="_blank"
+              rel="noopener noreferrer"
+              hidden
+            ></a>
             <div class="result-time-row">
               <span class="result-actual-time" id="result-actual-time"></span>
               <span class="result-time-diff" id="result-time-diff"></span>

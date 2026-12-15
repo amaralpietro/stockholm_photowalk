@@ -92,7 +92,59 @@ function setDrumDisabled(disabled) {
 }
 
 const resultCreditEl = document.getElementById("result-credit");
+const resultInstagramEl = document.getElementById("result-instagram");
 const resultWalkTitleEl = document.getElementById("result-walk-title");
+
+function parseInstagramLink(rawValue) {
+  const cleaned = String(rawValue || "").trim().replace(/^["']|["']$/g, "");
+  if (!cleaned) return null;
+
+  let rawHandle = "";
+
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleaned) && !/^https?:\/\//i.test(cleaned)) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(cleaned) || /^(?:www\.)?instagram\.com/i.test(cleaned)) {
+    const fullUrl = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+    try {
+      const parsed = new URL(fullUrl);
+      const host = parsed.hostname.toLowerCase();
+      if (host !== "instagram.com" && host !== "www.instagram.com") {
+        return null;
+      }
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      rawHandle = (parts[0] || "").replace(/^@+/, "");
+    } catch (_) {
+      return null;
+    }
+  } else {
+    rawHandle = cleaned
+      .replace(/^@+/, "")
+      .replace(/^\/+|\/+$/g, "")
+      .split("/")[0]
+      .trim();
+  }
+
+  // Instagram usernames allow letters, numbers, periods, and underscores (1..30 chars)
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(rawHandle)) {
+    return null;
+  }
+
+  return {
+    handle: `@${rawHandle}`,
+    url: `https://www.instagram.com/${rawHandle}/`
+  };
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 const resultActualTimeEl = document.getElementById("result-actual-time");
 const resultTimeDiffEl = document.getElementById("result-time-diff");
 const resultDistanceCaptionEl = document.getElementById("result-distance-caption");
@@ -121,6 +173,64 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
+const mobileMinimapEl = document.getElementById("mobile-minimap");
+const mobileMinimapBtn = document.getElementById("mobile-minimap-btn");
+const mobileMinimapBadge = document.getElementById("mobile-minimap-badge");
+const mobileMapPhotoPip = document.getElementById("mobile-map-photo-pip");
+const mobileMapPhotoImg = document.getElementById("mobile-map-photo-img");
+
+const mobileMinimap = mobileMinimapEl
+  ? L.map("mobile-minimap", {
+      center: STOCKHOLM_CENTER,
+      zoom: 11,
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      tap: false
+    })
+  : null;
+
+if (mobileMinimap) {
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19
+  }).addTo(mobileMinimap);
+}
+
+let mobileMiniGuessMarker = null;
+
+function syncMobileMiniMap() {
+  if (!mobileMinimap) return;
+  mobileMinimap.invalidateSize();
+  if (pendingLatLng) {
+    mobileMinimap.setView(pendingLatLng, Math.max(mobileMinimap.getZoom(), 13));
+    if (mobileMiniGuessMarker) {
+      mobileMiniGuessMarker.setLatLng(pendingLatLng);
+    } else {
+      mobileMiniGuessMarker = L.circleMarker(pendingLatLng, {
+        radius: 6,
+        color: "#FFFFFF",
+        fillColor: "#EE6B56",
+        fillOpacity: 1,
+        weight: 2
+      }).addTo(mobileMinimap);
+    }
+    if (mobileMinimapBtn) mobileMinimapBtn.classList.add("has-pin");
+    if (mobileMinimapBadge) mobileMinimapBadge.textContent = "Pinned · Tap";
+  } else {
+    if (mobileMiniGuessMarker) {
+      mobileMinimap.removeLayer(mobileMiniGuessMarker);
+      mobileMiniGuessMarker = null;
+    }
+    mobileMinimap.setView(STOCKHOLM_CENTER, 11);
+    if (mobileMinimapBtn) mobileMinimapBtn.classList.remove("has-pin");
+    if (mobileMinimapBadge) mobileMinimapBadge.textContent = "Tap map to pin";
+  }
+}
+
 const resultMap = L.map("result-map").setView(STOCKHOLM_CENTER, 12);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
@@ -137,11 +247,26 @@ photoImgEl.addEventListener("error", () => {
   }
 });
 
+const resultPhotoCardEl = resultPhotoImgEl
+  ? resultPhotoImgEl.closest(".result-photo-card")
+  : null;
+
+function syncResultPhotoOrientation() {
+  if (!resultPhotoCardEl || !resultPhotoImgEl) return;
+  const w = resultPhotoImgEl.naturalWidth;
+  const h = resultPhotoImgEl.naturalHeight;
+  const isVertical = Boolean(w && h && h > w);
+  resultPhotoCardEl.classList.toggle("is-vertical", isVertical);
+}
+
+resultPhotoImgEl.addEventListener("load", syncResultPhotoOrientation);
+
 resultPhotoImgEl.addEventListener("error", () => {
   const fallbackSrc = FALLBACK_PHOTOWALK_PHOTOS[0]?.image;
   if (fallbackSrc && resultPhotoImgEl.getAttribute("src") !== fallbackSrc) {
     resultPhotoImgEl.src = fallbackSrc;
   }
+  syncResultPhotoOrientation();
 });
 
 function formatHour(hour) {
@@ -185,6 +310,9 @@ setHour(DEFAULT_GUESS_HOUR, false);
 
 if (hourDrumListEl) {
   hourDrumListEl.addEventListener("scroll", () => {
+    if (hourDrumListEl.scrollLeft !== 0) {
+      hourDrumListEl.scrollLeft = 0;
+    }
     if (hasGuessed || isDrumDragging) return;
     const rawIndex = Math.round(hourDrumListEl.scrollTop / DRUM_ITEM_HEIGHT);
     const clamped = Math.max(0, Math.min(23, rawIndex));
@@ -199,7 +327,7 @@ if (hourDrumListEl) {
         setHour(selectedHour, true);
       }, 160);
     }
-  });
+  }, { passive: true });
 
   hourDrumListEl.addEventListener("wheel", (e) => {
     if (hasGuessed) return;
@@ -211,12 +339,6 @@ if (hourDrumListEl) {
       setHour(selectedHour + steps, true);
     }
   }, { passive: false });
-
-  hourDrumListEl.addEventListener("scroll", () => {
-    if (hourDrumListEl.scrollLeft !== 0) {
-      hourDrumListEl.scrollLeft = 0;
-    }
-  }, { passive: true });
 
   hourDrumListEl.addEventListener("pointerdown", (e) => {
     if (hasGuessed) return;
@@ -316,6 +438,7 @@ function clearGuessPin() {
     map.removeLayer(guessMarker);
     guessMarker = null;
   }
+  syncMobileMiniMap();
 }
 
 function clearResultLayers() {
@@ -378,10 +501,10 @@ function showFinalScreen() {
       (r, idx) => `
         <tr>
           <td>${idx + 1}</td>
-          <td>${r.walkLabel} (${r.photographer})</td>
-          <td>${r.actualFormatted} (guessed ${r.guessedFormatted})</td>
-          <td>${formatDistanceText(r.distance)}</td>
-          <td class="pts-col">+${formatPoints(r.roundScore)}</td>
+          <td>${escapeHtml(r.walkLabel)} (${escapeHtml(r.photographer)})</td>
+          <td>${escapeHtml(r.actualFormatted)} (guessed ${escapeHtml(r.guessedFormatted)})</td>
+          <td>${escapeHtml(formatDistanceText(r.distance))}</td>
+          <td class="pts-col">+${escapeHtml(formatPoints(r.roundScore))}</td>
         </tr>
       `
     )
@@ -414,10 +537,25 @@ function loadRound(index) {
   if (photoPhotographerEl) {
     photoPhotographerEl.textContent = photo.photographer || "Unknown Photographer";
   }
+  if (photoFrameEl) {
+    photoFrameEl.classList.remove("is-vertical");
+  }
+  isCurrentPhotoVertical = false;
   photoImgEl.src = imgPath;
   photoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
+  if (mobileMapPhotoImg) {
+    mobileMapPhotoImg.src = imgPath;
+    mobileMapPhotoImg.alt = `${photo.photographer} — ${photo.walkLabel}`;
+  }
+  if (resultPhotoCardEl) {
+    resultPhotoCardEl.classList.remove("is-vertical");
+  }
   resultPhotoImgEl.src = imgPath;
   resultPhotoImgEl.alt = `${photo.photographer} — ${photo.walkLabel}`;
+  if (resultPhotoImgEl.complete) {
+    syncResultPhotoOrientation();
+  }
+  syncMobileMiniMap();
 
   pinStateEl.textContent = "Click map to pin";
   pinStateEl.classList.remove("is-ready");
@@ -431,6 +569,9 @@ function restartGame() {
   totalScore = 0;
   roundHistory = [];
   totalScoreEl.textContent = "0";
+  if (typeof setMapExpanded === "function") {
+    setMapExpanded(false);
+  }
   loadRound(0);
 }
 
@@ -448,6 +589,7 @@ map.on("click", (e) => {
   pinStateEl.classList.add("is-ready");
   guessBtn.disabled = false;
   statusTextEl.textContent = `Pin ready · Dial set to ${formatHour(selectedHour)}. Click Make Guess or press Enter.`;
+  syncMobileMiniMap();
 });
 
 function submitGuess() {
@@ -488,6 +630,18 @@ function submitGuess() {
   });
 
   resultCreditEl.textContent = photo.photographer || "Unknown Photographer";
+  if (resultInstagramEl) {
+    const igInfo = parseInstagramLink(photo.instagram);
+    if (igInfo) {
+      resultInstagramEl.textContent = igInfo.handle;
+      resultInstagramEl.href = igInfo.url;
+      resultInstagramEl.hidden = false;
+    } else {
+      resultInstagramEl.textContent = "";
+      resultInstagramEl.removeAttribute("href");
+      resultInstagramEl.hidden = true;
+    }
+  }
   resultWalkTitleEl.textContent = photo.walkLabel;
   resultActualTimeEl.textContent = actualFormatted;
   resultTimeDiffEl.textContent =
@@ -558,6 +712,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
     return;
   }
+
   if (isGameOver) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -565,12 +720,31 @@ document.addEventListener("keydown", (e) => {
     }
     return;
   }
+
   if (!hasGuessed && pendingLatLng && e.key === "Enter") {
     e.preventDefault();
     submitGuess();
-  } else if (hasGuessed && (e.key === "Enter" || e.key === " ")) {
+    return;
+  }
+
+  if (hasGuessed && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
     advanceRound();
+    return;
+  }
+
+  if (e.key === "+" || e.key === "=") {
+    e.preventDefault();
+    zoomPhotoAtClientPoint(photoScale * ZOOM_STEP);
+  } else if (e.key === "-" || e.key === "_") {
+    e.preventDefault();
+    zoomPhotoAtClientPoint(photoScale / ZOOM_STEP);
+  } else if (e.key === "0") {
+    e.preventDefault();
+    resetPhotoViewport();
+  } else if (e.key === "m" || e.key === "M") {
+    e.preventDefault();
+    setMapExpanded(!isMapExpanded);
   }
 });
 
@@ -740,10 +914,33 @@ function handleWheelZoom(e) {
 if (photoStageEl) {
   photoStageEl.addEventListener("wheel", handleWheelZoom, { passive: false });
 }
+const photoFrameEl = document.getElementById("photo-frame");
+let isCurrentPhotoVertical = false;
+
+function syncGuessPhotoOrientation() {
+  if (!photoImgEl) return false;
+  const w = photoImgEl.naturalWidth;
+  const h = photoImgEl.naturalHeight;
+  const vertical = Boolean(w && h && h > w);
+  isCurrentPhotoVertical = vertical;
+  if (photoFrameEl) {
+    photoFrameEl.classList.toggle("is-vertical", vertical);
+  }
+  return vertical;
+}
+
+let autoExpandedPhotoSrc = null;
+
 if (photoImgEl) {
   photoImgEl.addEventListener("wheel", handleWheelZoom, { passive: false });
   photoImgEl.addEventListener("load", () => {
     resetPhotoViewport();
+    const vertical = syncGuessPhotoOrientation();
+    const currentSrc = photoImgEl.getAttribute("src") || "";
+    if (vertical && typeof setMapExpanded === "function" && autoExpandedPhotoSrc !== currentSrc) {
+      autoExpandedPhotoSrc = currentSrc;
+      setMapExpanded(true);
+    }
   });
 }
 
@@ -872,21 +1069,6 @@ if (zoomResetBtn) {
   });
 }
 
-document.addEventListener("keydown", (e) => {
-  if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
-    return;
-  }
-  if (e.key === "+" || e.key === "=") {
-    e.preventDefault();
-    zoomPhotoAtClientPoint(photoScale * ZOOM_STEP);
-  } else if (e.key === "-" || e.key === "_") {
-    e.preventDefault();
-    zoomPhotoAtClientPoint(photoScale / ZOOM_STEP);
-  } else if (e.key === "0") {
-    e.preventDefault();
-    resetPhotoViewport();
-  }
-});
 
 window.addEventListener("resize", () => {
   applyPhotoTransform();
@@ -899,19 +1081,36 @@ resetPhotoViewport();
 const workspaceEl = document.getElementById("workspace");
 const mapExpandBtn = document.getElementById("map-expand-btn");
 let isMapExpanded = false;
+let mapResizeTimerA = null;
+let mapResizeTimerB = null;
 
 function setMapExpanded(expanded) {
+  clearTimeout(mapResizeTimerA);
+  clearTimeout(mapResizeTimerB);
   isMapExpanded = Boolean(expanded);
   if (workspaceEl) {
     workspaceEl.classList.toggle("is-map-expanded", isMapExpanded);
+    if (isMapExpanded && window.innerWidth > 920) {
+      const rect = workspaceEl.getBoundingClientRect();
+      if (rect.top < 8) {
+        window.scrollBy({ top: rect.top - 12, behavior: "smooth" });
+      }
+    }
   }
+  document.body.style.overflow = isMapExpanded && window.innerWidth <= 920 ? "hidden" : "";
   if (mapExpandBtn) {
     mapExpandBtn.textContent = isMapExpanded ? "Shrink Map" : "Expand Map";
     mapExpandBtn.setAttribute("aria-expanded", String(isMapExpanded));
   }
-  // Recalculate Leaflet tiles cleanly during & after CSS grid transition
-  setTimeout(() => map.invalidateSize(), 60);
-  setTimeout(() => map.invalidateSize(), 230);
+  // Recalculate Leaflet tiles cleanly during & after CSS grid / flex transition
+  mapResizeTimerA = setTimeout(() => {
+    map.invalidateSize();
+    syncMobileMiniMap();
+  }, 60);
+  mapResizeTimerB = setTimeout(() => {
+    map.invalidateSize();
+    syncMobileMiniMap();
+  }, 240);
 }
 
 if (mapExpandBtn) {
@@ -920,14 +1119,17 @@ if (mapExpandBtn) {
   });
 }
 
-document.addEventListener("keydown", (e) => {
-  if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
-    return;
-  }
-  if (e.key === "m" || e.key === "M") {
-    e.preventDefault();
-    setMapExpanded(!isMapExpanded);
-  }
-});
+if (mobileMinimapBtn) {
+  mobileMinimapBtn.addEventListener("click", () => {
+    setMapExpanded(true);
+  });
+}
+
+if (mobileMapPhotoPip) {
+  mobileMapPhotoPip.addEventListener("click", () => {
+    setMapExpanded(false);
+  });
+}
+
 
 setMapExpanded(false);

@@ -106,11 +106,19 @@ function parsePhotosCsv(csvText) {
     if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) continue;
 
     const formattedHour = `${String(validHour).padStart(2, "0")}:00`;
+    const rawInstagram =
+      row.instagram ||
+      row.instagram_url ||
+      row.instagram_handle ||
+      row.ig ||
+      row.ig_handle ||
+      "";
     records.push({
       id: row.id || `photo-${i}`,
       image: normalizeImagePath(row.image_path || row.image),
       walkLabel: row.walk_label || row.walklabel || "Stockholm Photo Walks",
       photographer: row.photographer || "Unknown Photographer",
+      instagram: rawInstagram.trim(),
       hour: validHour,
       timeLabel: row.time_label || row.timelabel || formattedHour,
       lat: latNum,
@@ -122,8 +130,13 @@ function parsePhotosCsv(csvText) {
 }
 
 async function loadPhotowalkPhotos(csvUrl = "data/photos.csv") {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
   try {
-    const response = await fetch(`${csvUrl}?t=${Date.now()}`, { cache: "no-store" });
+    const response = await fetch(`${csvUrl}?t=${Date.now()}`, {
+      cache: "no-store",
+      signal: controller ? controller.signal : undefined
+    });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -134,6 +147,8 @@ async function loadPhotowalkPhotos(csvUrl = "data/photos.csv") {
     }
   } catch (err) {
     console.warn("Using fallback photos list:", err);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
   return FALLBACK_PHOTOWALK_PHOTOS;
 }

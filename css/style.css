@@ -225,8 +225,10 @@ h2 {
 }
 
 .photo-frame {
-  display: inline-block;
-  width: 100%;
+  display: inline-flex;
+  flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
   background: var(--paper);
   border: 1px solid var(--line);
   overflow: hidden;
@@ -234,7 +236,8 @@ h2 {
 
 .photo-stage {
   position: relative;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   background: var(--cream);
   cursor: grab;
@@ -255,17 +258,11 @@ h2 {
 }
 
 .photo-canvas {
-  display: block;
-  width: 100%;
-  transform-origin: 0 0;
-  will-change: transform;
-}
-
-.photo-canvas {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -279,6 +276,33 @@ h2 {
   object-fit: contain;
   pointer-events: none;
   -webkit-user-drag: none;
+}
+
+/* Vertical photo mode: fixed bounded height so the credit bar below never overlaps */
+.photo-frame.is-vertical {
+  width: auto;
+  max-width: 100%;
+}
+
+.photo-frame.is-vertical .photo-stage {
+  height: 68vh;
+  max-height: 68vh;
+  width: auto;
+  max-width: 100%;
+  background: var(--cream);
+}
+
+.photo-frame.is-vertical .photo-canvas {
+  height: 100%;
+  width: auto;
+}
+
+.photo-frame.is-vertical .photo-canvas img {
+  height: 100%;
+  width: auto;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .photo-zoom-hud {
@@ -480,8 +504,66 @@ aside {
   transition: height 0.2s ease;
 }
 
-.workspace.is-map-expanded #map {
-  height: 520px;
+@media (min-width: 921px) {
+  .workspace.is-map-expanded .guess-col {
+    position: sticky;
+    top: 12px;
+  }
+
+  .workspace.is-map-expanded .guess-box {
+    max-height: calc(100vh - 28px);
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .workspace.is-map-expanded .box-head {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+
+  .workspace.is-map-expanded .map-frame {
+    flex: 1 1 auto;
+    min-height: 220px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace.is-map-expanded #map {
+    height: 100%;
+    min-height: 220px;
+    flex: 1 1 auto;
+  }
+
+  .workspace.is-map-expanded .alarm-hour-picker {
+    flex-shrink: 0;
+    padding: 8px 10px 10px;
+    margin-bottom: 10px;
+  }
+
+  .workspace.is-map-expanded .alarm-drum-shell {
+    height: 112px;
+  }
+
+  .workspace.is-map-expanded .alarm-drum-list {
+    padding: 36px 0;
+  }
+
+  .workspace.is-map-expanded .btn-stack {
+    flex-shrink: 0;
+  }
+
+  .workspace.is-map-expanded button#guess-btn {
+    padding: 11px 14px;
+  }
+
+  .workspace.is-map-expanded .status-line {
+    flex-shrink: 0;
+    margin-top: 8px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
 }
 
 /* Apple Alarm-Style Hour-Only Picker with Coral Clock Display Look */
@@ -771,8 +853,13 @@ button.ghost:hover:not(:disabled) {
     position: static;
   }
 
-  .photo-canvas img {
+  .photo-frame:not(.is-vertical) .photo-canvas img {
     max-height: 62vh;
+  }
+
+  .photo-frame.is-vertical .photo-stage {
+    height: 52vh;
+    max-height: 52vh;
   }
 
   #map,
@@ -820,7 +907,24 @@ button.ghost:hover:not(:disabled) {
   background: var(--accent);
   padding: 4px 10px;
   border: 1px solid var(--ink);
+  margin: 0 0 6px;
+}
+
+.result-instagram-link {
+  display: inline-block;
+  width: fit-content;
+  font: 600 13px/1.25 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid var(--accent);
   margin: 0 0 10px;
+  padding-bottom: 1px;
+}
+
+.result-instagram-link:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
 .result-time-row {
@@ -873,13 +977,37 @@ button.ghost:hover:not(:disabled) {
   background: var(--paper);
   border: 1px solid var(--line);
   overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  max-width: 100%;
 }
 
 .result-photo-card img {
-  width: 100%;
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
   max-height: 62vh;
   object-fit: contain;
   background: var(--paper);
+}
+
+.result-photo-card.is-vertical {
+  display: flex;
+  width: 100%;
+  height: 62vh;
+  max-height: 62vh;
+  background: var(--cream);
+}
+
+.result-photo-card.is-vertical img {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 .result-summary-bar {
@@ -974,7 +1102,12 @@ button.ghost:hover:not(:disabled) {
     height: 250px;
   }
 
-  .result-photo-card img {
+  .result-photo-card:not(.is-vertical) img {
+    max-height: 46vh;
+  }
+
+  .result-photo-card.is-vertical {
+    height: 46vh;
     max-height: 46vh;
   }
 
@@ -1142,5 +1275,134 @@ button.ghost:hover:not(:disabled) {
 
   .final-play-again-btn {
     width: 100%;
+  }
+}
+
+/* TimeGuessr-style Mobile Mini-Map Trigger & Full-Screen Map Overlay */
+.mobile-minimap-card,
+.mobile-map-photo-pip {
+  display: none;
+}
+
+@media (max-width: 920px) {
+  .mobile-minimap-card {
+    position: relative;
+    display: block;
+    width: 112px;
+    height: 112px;
+    margin: -68px 6px 12px auto;
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--paper);
+    box-shadow: 0 8px 20px rgba(14, 14, 14, 0.22);
+    z-index: 25;
+  }
+
+  .mobile-minimap-canvas {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .mobile-minimap-badge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 3px 6px;
+    background: rgba(14, 14, 14, 0.86);
+    color: var(--cream);
+    font: 600 9px/1.15 var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .mobile-minimap-card.has-pin .mobile-minimap-badge {
+    background: var(--accent);
+    color: var(--cream);
+  }
+
+  /* When map is NOT expanded on mobile, keep the inline map compact/hidden under the mini-map */
+  .workspace:not(.is-map-expanded) .guess-col .map-frame {
+    display: none;
+  }
+
+  .workspace:not(.is-map-expanded) .guess-col .box-head {
+    display: none;
+  }
+
+  /* When map IS expanded on mobile, open as a TimeGuessr-style full-screen overlay above the dial & guess button */
+  .workspace.is-map-expanded .guess-col {
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    background: var(--cream);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .workspace.is-map-expanded .guess-box {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: 100%;
+    padding: 10px;
+  }
+
+  .workspace.is-map-expanded .map-frame {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 220px;
+    margin-bottom: 10px;
+  }
+
+  .workspace.is-map-expanded #map,
+  .workspace.is-map-expanded.is-map-expanded #map {
+    width: 100%;
+    height: 100% !important;
+  }
+
+  .workspace.is-map-expanded .mobile-map-photo-pip {
+    display: block;
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 500;
+    width: 84px;
+    height: 84px;
+    padding: 0;
+    border: 2px solid var(--paper);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(14, 14, 14, 0.35);
+    background: var(--ink);
+  }
+
+  .workspace.is-map-expanded .mobile-map-photo-pip img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .workspace.is-map-expanded .alarm-hour-picker {
+    margin-bottom: 8px;
+    padding: 8px 10px;
+  }
+
+  .workspace.is-map-expanded .alarm-drum-shell {
+    height: 96px;
+  }
+
+  .workspace.is-map-expanded .alarm-drum-list {
+    padding: 28px 0;
+  }
+
+  .workspace.is-map-expanded .status-line {
+    display: none;
   }
 }
