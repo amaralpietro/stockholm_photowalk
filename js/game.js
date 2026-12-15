@@ -64,8 +64,8 @@ function getSessionPhotos() {
   }
   return roundQueue;
 }
-const GRACE_RADIUS_METERS = 20;
-const STEP_METERS = 20;
+const GRACE_RADIUS_METERS = 25;
+const STEP_METERS = 35;
 const STEP_PENALTY_POINTS = 20;
 const MAX_LOCATION_POINTS = 1000;
 
